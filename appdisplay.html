@@ -24,6 +24,16 @@
   li a { display: block; padding: 16px 18px; border-radius: 18px; background: #121214; line-height: 1.4; font-weight: 600; }
   small { display: block; margin-top: 8px; color: #9a9aa2; font-size: 13px; font-weight: 400; }
   #status { color: #9a9aa2; text-align: center; }
+  #btc { --c: #4cd9a0; width: 100%; max-width: 420px; padding: 22px; border-radius: 28px; background: #121214; border: 1px solid #242427; display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+  #btc.down { --c: #ff5c7a; }
+  #btc svg { width: 100%; height: 140px; stroke-width: 2.5; }
+  #btc path { vector-effect: non-scaling-stroke; }
+  .muted { color: #9a9aa2; font-size: 14px; }
+  #price { font-size: clamp(34px, 11vw, 42px); font-weight: 700; letter-spacing: -.03em; }
+  #change { color: var(--c); font-weight: 600; font-size: 15px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .range { border-top: 1px solid #242427; padding-top: 14px; }
+  #updated { color: #9a9aa2; font-size: 13px; text-align: center; margin-top: -16px; }
   @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { main { animation: none; } a { transition: none; } }
 </style>
@@ -53,6 +63,15 @@
 <main id="screen" hidden>
   <h1 id="title"></h1>
   <p id="status" role="status" hidden></p>
+  <section id="btc" aria-label="Bitcoin price" hidden>
+    <p class="muted">Bitcoin (BTC) · USD · Coinbase</p>
+    <p id="price"></p>
+    <p id="change"></p>
+    <svg viewBox="0 0 300 140" preserveAspectRatio="none" role="img" aria-label="Bitcoin price over the past 24 hours"><path id="line"/></svg>
+    <div class="row muted"><span>24h ago</span><span id="trend-note">12h ago</span><span>Now</span></div>
+    <div class="row muted range"><span id="low"></span><span id="high"></span></div>
+  </section>
+  <p id="updated" hidden></p>
   <ul id="list"></ul>
   <a class="back" href="#">Back</a>
 </main>
@@ -64,6 +83,7 @@
 
   const list = document.getElementById("list");
   const status = document.getElementById("status");
+  const $ = id => document.getElementById(id);
 
   function say(text) {
     status.textContent = text;
@@ -96,6 +116,66 @@
     }
   }
 
+  // Bitcoin, from Coinbase's public market data
+  const API = "https://api.exchange.coinbase.com/products/BTC-USD";
+  const usd = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  let run = 0, timer, candles = [], candlesAt = 0, updatedAt = "";
+
+  async function getJSON(path) {
+    const r = await fetch(API + path, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error();
+    return r.json();
+  }
+
+  function drawLine(last) {
+    const now = Date.now() / 1000, start = now - 86400;
+    // Each candle is [time, low, high, open, close, volume]
+    const points = candles.filter(c => c[0] >= start).sort((a, b) => a[0] - b[0]).map(c => [c[0], c[4]]);
+    $("trend-note").textContent = points.length ? "12h ago" : "Trend unavailable";
+    if (!points.length) return $("line").setAttribute("d", "");
+    points.push([now, last]);
+    const prices = points.map(p => p[1]);
+    const min = Math.min(...prices), span = Math.max(...prices) - min || 1;
+    $("line").setAttribute("d", "M" + points.map(([t, p]) =>
+      `${((t - start) / 86400 * 300).toFixed(1)} ${(134 - (p - min) / span * 128).toFixed(1)}`).join("L"));
+  }
+
+  async function updateBtc(id) {
+    if (!document.hidden) {
+      try {
+        if (Date.now() - candlesAt > 60000) {
+          try {
+            const data = await getJSON("/candles?granularity=900");
+            candles = data;
+            candlesAt = Date.now();
+          } catch {} // keep the price working if only the history fails
+        }
+        const s = await getJSON("/stats");
+        if (id !== run) return;
+        const last = Number(s.last), open = Number(s.open);
+        if (!(last > 0 && open > 0)) throw new Error();
+        const diff = last - open, up = diff >= 0;
+        $("price").textContent = usd(last);
+        $("change").textContent = `${up ? "▲" : "▼"} ${usd(Math.abs(diff))} (${up ? "+" : "−"}${Math.abs(diff / open * 100).toFixed(2)}%) · 24h`;
+        $("low").textContent = "24h low " + usd(Number(s.low));
+        $("high").textContent = "24h high " + usd(Number(s.high));
+        $("btc").classList.toggle("down", !up);
+        drawLine(last);
+        updatedAt = new Date().toLocaleTimeString("en-SG");
+        $("updated").textContent = `Updated ${updatedAt} · every 10s`;
+        $("btc").hidden = false;
+        $("updated").hidden = false;
+        say("");
+      } catch {
+        if (id !== run) return;
+        say($("btc").hidden
+          ? "Couldn’t load the Bitcoin price. Retrying…"
+          : `Couldn’t update. Showing the price from ${updatedAt}.`);
+      }
+    }
+    if (id === run) timer = setTimeout(updateBtc, 10000, id);
+  }
+
   function show() {
     const name = screens[location.hash.slice(1)];
     home.hidden = Boolean(name);
@@ -104,7 +184,15 @@
     document.title = name || "Home";
     list.replaceChildren();
     say("");
+    run++;
+    clearTimeout(timer);
+    $("btc").hidden = true;
+    $("updated").hidden = true;
     if (location.hash === "#news") loadNews();
+    if (location.hash === "#ops") {
+      say("Loading Bitcoin price…");
+      updateBtc(run);
+    }
   }
 
   window.addEventListener("hashchange", show);
