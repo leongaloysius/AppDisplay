@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #000; color: #fff; font-family: system-ui, sans-serif; }
+  main { min-height: 100vh; min-height: 100dvh; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; }
+  [hidden] { display: none !important; }
+  nav { width: 100%; max-width: 420px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  a { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: #fff; background: #161616; border: 1px solid #3a3a3a; border-radius: 16px; font-size: 18px; font-weight: 600; }
+  nav a { height: 120px; padding: 8px; }
+  a:hover { background: #262626; }
+  a:active { transform: scale(0.97); }
+  a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  h1 { font-size: 36px; text-align: center; }
+  .back { padding: 12px 28px; }
+</style>
+</head>
+<body>
+<main id="home">
+  <nav>
+    <a href="#daily-agenda">Daily Agenda</a>
+    <a href="#news">News</a>
+    <a href="#chats">Chats</a>
+    <a href="#ops">Ops</a>
+  </nav>
+</main>
+
+<main id="screen" hidden>
+  <h1 id="title"></h1>
+  <a class="back" href="#">Back</a>
+</main>
+
+<script>
+  const screens = { "daily-agenda": "Daily Agenda", news: "News", chats: "Chats", ops: "Ops" };
+  const home = document.getElementById("home");
+  const screen = document.getElementById("screen");
+
+  function show() {
+    const name = screens[location.hash.slice(1)];
+    home.hidden = Boolean(name);
+    screen.hidden = !name;
+    document.getElementById("title").textContent = name || "";
+    document.title = name || "Home";
+  }
+
+  window.addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>
