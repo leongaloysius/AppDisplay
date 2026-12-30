@@ -1,142 +1,557 @@
-<!-- Paste this whole block just above </body> -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>appdesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400..700&display=swap">
 <style>
-  #tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
-  #tabs a { font-size: 10px; }
-  #investments, #holdings { display: grid; gap: 12px; }
-  #investments { width: 100%; max-width: 420px; }
-  #holdingForm label { display: grid; gap: 6px; font-size: 13px; color: var(--soft); }
-  #investments :is(input, select, button) { font: inherit; font-size: 16px; color: #f7f8fa; min-width: 0; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--edge); background: #333b48; }
-  #investments button { cursor: pointer; font-weight: 600; }
-  #investments .row button { width: auto; }
-  #investments .gain { color: #7ff0c0; }
-  #investments .loss { color: #ff95aa; }
+  * { box-sizing: border-box; margin: 0; }
+  :root {
+    --glass: linear-gradient(145deg, rgb(255 255 255 / .16), rgb(255 255 255 / .05));
+    --edge: rgb(255 255 255 / .18);
+    --shine: inset 0 1px 0 rgb(255 255 255 / .28), 0 18px 40px rgb(0 0 0 / .32);
+    --blur: blur(28px) saturate(150%);
+    --soft: #c3cad6;
+  }
+  html { background: #20252e; color: #f7f8fa; color-scheme: dark; font-family: Sora, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  /* The "room" behind the glass. Without colour here there is nothing to blur. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(60% 40% at 12% 18%, #8d98ab, transparent 70%),
+      radial-gradient(55% 35% at 95% 38%, #4f7fbd, transparent 70%),
+      radial-gradient(70% 40% at 20% 78%, #5b5f78, transparent 70%),
+      radial-gradient(50% 30% at 85% 92%, #a08a7c, transparent 70%),
+      linear-gradient(#59616f, #1b1f27); }
+  main { min-height: 100vh; min-height: 100dvh; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(120px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 24px; animation: enter .25s ease-out; }
+  [hidden] { display: none !important; }
+
+    #tabs a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border: 1px solid transparent; border-radius: 20px; font-size: clamp(8.5px, 2.5vw, 11px); font-weight: 600; text-align: center; }
+   #tabs { position: fixed; z-index: 1; left: 0; right: 0; margin: 0 auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 16px); max-width: 440px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 8px 6px; border-radius: 28px; }
+  a { text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; transition: transform .15s, filter .2s; }
+  a:hover { filter: brightness(1.15); }
+  a:active { transform: scale(.96); }
+  a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  #tabs a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; border: 1px solid transparent; border-radius: 20px; font-size: 11px; font-weight: 600; text-align: center; }
+  #tabs a[aria-current="page"] { background: color-mix(in srgb, var(--c) 28%, transparent); border-color: var(--c); }
+  svg { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #tabs svg { width: 36px; height: 36px; padding: 7px; border-radius: 50%; background: rgb(255 255 255 / .12); }
+
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -.03em; text-align: center; }
+  ul { list-style: none; padding: 0; width: 100%; max-width: 420px; display: grid; gap: 10px; }
+  li a { display: block; padding: 16px 18px; border-radius: 24px; line-height: 1.4; font-weight: 600; }
+  small { display: block; margin-top: 8px; color: var(--soft); font-size: 13px; font-weight: 400; }
+  #status { color: var(--soft); text-align: center; }
+  #prices { width: 100%; max-width: 420px; display: grid; gap: 14px; }
+  .price-card { --c: #7ff0c0; padding: 22px; border-radius: 32px; display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+  .price-card.down { --c: #ff95aa; }
+  .price-card svg { width: 100%; height: 140px; stroke-width: 2.5; filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--c) 45%, transparent)); }
+  .price-card path { vector-effect: non-scaling-stroke; }
+  .muted { color: var(--soft); font-size: 14px; }
+  .price { font-size: clamp(26px, 8vw, 40px); font-weight: 600; letter-spacing: -.03em; }
+  .change, .ytd { font-weight: 600; font-size: 15px; }
+  .change { color: var(--c); }
+  .ytd.gain { color: #7ff0c0; }
+  .ytd.loss { color: #ff95aa; }
+  .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .range { border-top: 1px solid var(--edge); padding-top: 14px; }
+  #football { width: 100%; max-width: 420px; display: grid; gap: 10px; }
+  .card { padding: 18px; border-radius: 28px; display: grid; gap: 12px; }
+  h2 { font-size: 15px; font-weight: 600; }
+  .match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; font-weight: 600; font-size: 14px; }
+  .match img { display: block; width: 48px; height: 48px; object-fit: contain; margin: 0 auto 6px; }
+  .score { font-size: 26px; font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 18px; background: rgb(255 255 255 / .12); white-space: nowrap; }
+  .note { color: var(--soft); font-size: 13px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 3px; text-align: right; }
+  th { color: var(--soft); font-weight: 400; }
+  th:nth-child(2), td:nth-child(2) { text-align: left; width: 100%; }
+  tr.us { background: rgb(239 1 7 / .35); font-weight: 700; }
+  #loader { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 16px; background: #20252e; }
+  #loader i { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgb(255 255 255 / .18); border-top-color: #fff; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #readings { width: 100%; max-width: 420px; display: grid; gap: 12px; }
+  #passage { font-size: 16px; line-height: 1.7; gap: 24px; }
+  #passage h2 { margin-bottom: 8px; }
+  /* Transform only: fading opacity would switch the blur off until the fade ends */
+  @keyframes enter { from { transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { main { animation: none; } a { transition: none; } }
+  @media (prefers-reduced-transparency: reduce) { #tabs, li a, .card, .price-card { background: #2b313c; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 </style>
+</head>
+<body>
+<div id="loader" role="status"><i aria-hidden="true"></i><p>Loading…</p></div>
+
+<nav id="tabs" aria-label="Sections">
+  <a href="#daily-agenda" style="--c:#ffc56b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Daily Agenda</a>
+  <a href="#news" style="--c:#ff8da3"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 16h6"/></svg>News</a>
+  <a href="#readings" style="--c:#7ff0c0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9.500 4 6 4 3 5v14c3-1 6.500-1 9 1 2.500-2 6-2 9-1V5c-3-1-6.500-1-9 1zM12 6v14"/></svg>Readings</a>
+  <a href="#prices" style="--c:#8cc4ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Prices</a>
+  <a href="#investments" style="--c:#c3a6ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M4 15l5-5 4 3 7-8M15 5h5v5"/></svg>Investments</a>
+</nav>
+
+<main>
+  <h1 id="title"></h1>
+  <p id="today" class="muted" hidden></p>
+  <h2 id="heading" hidden>Top Singapore headlines</h2>
+  <p id="status" role="status" hidden></p>
+  <div id="prices" hidden></div>
+  <div id="football" hidden>
+    <section class="card"><h2>Last result</h2><div id="last" class="note">Loading…</div></section>
+    <section class="card"><h2>Next fixture</h2><div id="next" class="note">Loading…</div></section>
+    <section class="card"><h2>Premier League table</h2><div id="table" class="note">Loading…</div></section>
+  </div>
+  <div id="readings" hidden>
+    <section class="card"><p class="muted">Catholic Mass readings</p><h2 id="day"></h2></section>
+    <section class="card" id="passage" aria-live="polite"></section>
+    <section class="card"><h2>What it means today</h2><div id="meaning" style="display:grid;gap:14px;line-height:1.6"></div></section>
+    <a class="note" href="https://universalis.com/mass.htm" target="_blank" rel="noopener">Readings from Universalis</a>
+  </div>
+    <div id="investments" hidden style="width:100%;max-width:420px">
+    <section class="card"><h2>Your investments</h2><p class="muted">Nothing added yet.</p></section>
+  </div>
+  <ul id="list"></ul>
+</main>
+
 <script>
-(() => {
-  screens.investments = "Investments";
-  $("tabs").insertAdjacentHTML("beforeend", `<a href="#investments" style="--c:#c9a8ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M7 15l4-4 3 3 5-6"/></svg>Investments</a>`);
-  $("list").insertAdjacentHTML("beforebegin", `<div id="investments" hidden>
-    <section class="card" id="summary" aria-live="polite"></section>
-    <div id="holdings"></div>
-    <form class="card" id="holdingForm">
-      <h2 id="formTitle">Add an investment</h2>
-      <label>Type<select name="kind"><option value="">Stock, fund or other</option><option value="BTC-USD">Bitcoin (live price)</option><option value="PAXG-USD">Gold, per troy ounce (live price)</option></select></label>
-      <label>Name<input name="label" required maxlength="40"></label>
-      <label>Units held<input name="units" type="number" min="0" step="any" inputmode="decimal" required></label>
-      <label>Buy price per unit (USD)<input name="cost" type="number" min="0" step="any" inputmode="decimal" required></label>
-      <label id="priceField">Current price per unit (USD)<input name="price" type="number" min="0" step="any" inputmode="decimal" required></label>
-      <button>Save investment</button>
-      <button type="button" id="cancel" hidden>Cancel editing</button>
-      <p class="note" id="saveNote">Saved only in this browser.</p>
-    </form>
-  </div>`);
+   const screens = { "daily-agenda": "Daily Agenda", news: "News", readings: "Readings", prices: "Prices", investments: "Investments" };
 
-  const KEY = "investments", live = {};
-  const form = $("holdingForm"), field = form.elements;
-  let holdings = [], canSave = true, editing = null;
-  try {
-    holdings = JSON.parse(localStorage.getItem(KEY) || "[]");
-    if (!Array.isArray(holdings)) throw new Error();
-  } catch { holdings = []; canSave = false; }
+  const list = document.getElementById("list");
+  const status = document.getElementById("status");
+  const $ = id => document.getElementById(id);
 
-  function store() {
+  function say(text) {
+    status.textContent = text;
+    status.hidden = !text;
+  }
+
+  async function loadHeadlines(url, hash, loading, empty) {
+    say(loading);
     try {
-      if (!canSave) throw new Error();
-      localStorage.setItem(KEY, JSON.stringify(holdings));
-    } catch { $("saveNote").textContent = "Couldn’t save. Changes will be lost on reload."; }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error();
+      const items = await r.json();
+      if (location.hash !== hash) return;
+      list.replaceChildren(...items.map(item => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        const meta = document.createElement("small");
+        a.href = item.link;
+        a.target = "_blank";
+        a.rel = "noopener";
+        const when = new Date(item.date).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        meta.textContent = `${item.source}, ${when}`;
+        a.append(item.title, meta);
+        li.append(a);
+        return li;
+      }));
+      say(items.length ? "" : empty);
+    } catch {
+      if (location.hash === hash) say("Couldn’t load the news. Switch tabs and try again.");
+    }
   }
 
-  function gainLine(value, cost) {
-    const diff = value - cost;
-    return el("p", `${diff >= 0 ? "▲" : "▼"} ${usd(Math.abs(diff))}${cost ? ` (${signed(diff / cost * 100)})` : ""}`, diff >= 0 ? "gain" : "loss");
+  // Fixtures and table, from ESPN's public (unofficial, keyless) feed
+  const ESPN = "https://site.api.espn.com/apis/";
+  const ARSENAL = "359";
+
+  function el(tag, text, cls) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
   }
 
-  function syncKind() {
-    $("priceField").hidden = field.price.disabled = Boolean(field.kind.value);
+  async function espn(path) {
+    const r = await fetch(ESPN + path, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error();
+    return r.json();
   }
 
-  function resetForm() {
-    editing = null;
-    form.reset();
-    syncKind();
-    $("formTitle").textContent = "Add an investment";
-    $("cancel").hidden = true;
+  // All competitions first, Premier League only if that fails
+  async function schedule(upcoming) {
+    const query = upcoming ? "?fixture=true" : "";
+    const get = league => espn(`site/v2/sports/soccer/${league}/teams/${ARSENAL}/schedule${query}`);
+    let data;
+    try { data = await get("all"); } catch {}
+    if (!data?.events?.length) data = await get("eng.1");
+    return data.events || [];
   }
 
-  function render() {
-    let value = 0, cost = 0, missing = 0;
-    $("holdings").replaceChildren(...holdings.map(h => {
-      const price = h.kind ? live[h.kind] : h.price;
-      const box = el("section", null, "card");
-      box.append(el("h2", h.label), el("p", `${h.units} units, bought at ${usd(h.cost)}`, "muted"));
-      if (price == null) {
-        missing++;
-        box.append(el("p", "Live price not available yet.", "muted"));
-      } else {
-        value += h.units * price;
-        cost += h.units * h.cost;
-        box.append(el("p", `${usd(h.units * price)} at ${usd(price)} each`), gainLine(h.units * price, h.units * h.cost));
+  function side(c) {
+    const box = el("div");
+    const logo = c.team.logos?.[0]?.href || c.team.logo;
+    if (logo) {
+      const img = el("img");
+      img.src = logo;
+      img.alt = "";
+      box.append(img);
+    }
+    box.append(c.team.shortDisplayName || c.team.displayName);
+    return box;
+  }
+
+  function showMatch(id, event, played) {
+    if (!event) return $(id).replaceChildren(played ? "No result yet." : "No fixture announced yet.");
+    const game = event.competitions[0];
+    const home = game.competitors.find(c => c.homeAway === "home");
+    const away = game.competitors.find(c => c.homeAway === "away");
+    const goals = c => c.score?.displayValue ?? c.score ?? "–";
+    const match = el("div", null, "match");
+    match.append(side(home), el("div", played ? `${goals(home)} – ${goals(away)}` : "vs", "score"), side(away));
+    const options = { weekday: "short", day: "numeric", month: "short" };
+    if (!played && event.timeValid !== false) Object.assign(options, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    let when = new Date(event.date).toLocaleString("en-SG", options);
+    if (!played && event.timeValid === false) when += ", time to be confirmed";
+    const info = [event.league?.name, when].filter(Boolean).join(", ");
+    $(id).replaceChildren(match, el("p", info, "note"));
+  }
+
+  async function loadMatch(id, played) {
+    try {
+      const events = await schedule(!played);
+      const matches = events
+        .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+      showMatch(id, played ? matches.at(-1) : matches[0], played);
+    } catch {
+      $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
+    }
+  }
+
+  async function loadTable() {
+    try {
+      const data = await espn("v2/sports/soccer/eng.1/standings");
+      const stat = (e, name) => e.stats.find(s => s.name === name);
+      const rows = data.children[0].standings.entries.slice()
+        .sort((a, b) => stat(a, "rank").value - stat(b, "rank").value);
+      const at = rows.findIndex(e => e.team.id === ARSENAL);
+      if (at < 0) throw new Error();
+      const table = el("table");
+      const row = (cells, tag) => {
+        const tr = el("tr");
+        tr.append(...cells.map(c => el(tag, c)));
+        table.append(tr);
+        return tr;
+      };
+      row(["#", "Team", "P", "GD", "Pts"], "th");
+      // Up to 5 places either side of Arsenal
+      rows.slice(Math.max(0, at - 5), at + 6).forEach(e => {
+        const tr = row([stat(e, "rank").value, e.team.shortDisplayName, stat(e, "gamesPlayed").displayValue,
+          stat(e, "pointDifferential").displayValue, stat(e, "points").displayValue], "td");
+        if (e.team.id === ARSENAL) tr.className = "us";
+      });
+      $("table").replaceChildren(table);
+    } catch {
+      $("table").textContent = "Couldn’t load the table. Switch tabs and try again.";
+    }
+  }
+
+  function loadFootball() {
+    $("football").hidden = false;
+    loadMatch("last", true);
+    loadMatch("next", false);
+    loadTable();
+  }
+
+  // Prices, from Coinbase's public market data. Gold uses PAX Gold, a token backed by physical gold.
+  const API = "https://api.exchange.coinbase.com/products/";
+  const usd = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const signed = n => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(2)}%`;
+  let run = 0, timer;
+
+  const markets = [
+    { product: "BTC-USD", name: "Bitcoin", label: "Bitcoin (BTC) · USD · Coinbase" },
+    { product: "PAXG-USD", name: "Gold", label: "Gold (XAU/USD) · via PAXG token · Coinbase" }
+  ].map(m => {
+    const card = el("section", null, "price-card");
+    card.hidden = true;
+    card.innerHTML = `<p class="muted">${m.label}</p><p class="price"></p><p class="change"></p><p class="ytd"></p>
+      <svg viewBox="0 0 300 140" preserveAspectRatio="none" role="img" aria-label="${m.name} price over the past 24 hours"><path/></svg>
+      <div class="row muted"><span>24h ago</span><span class="trend">12h ago</span><span>Now</span></div>
+      <div class="row muted range"><span class="low"></span><span class="high"></span></div>
+      <p class="muted updated"></p>`;
+    $("prices").append(card);
+    return { ...m, card, candles: [], candlesAt: 0, year: 0, yearOpen: 0, updatedAt: "" };
+  });
+
+  async function getJSON(path) {
+    const r = await fetch(API + path, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error();
+    return r.json();
+  }
+
+  // Year-to-date is measured from the 31 December closing price (UTC)
+  async function loadYearOpen(m) {
+    const year = new Date().getUTCFullYear();
+    if (m.year === year) return;
+    m.yearOpen = 0;
+    const day = `${year - 1}-12-31`;
+    const data = await getJSON(`${m.product}/candles?granularity=86400&start=${day}T00:00:00Z&end=${day}T23:59:59Z`);
+    const candle = data.find(c => c[0] === Date.UTC(year - 1, 11, 31) / 1000);
+    if (candle) {
+      m.yearOpen = candle[4];
+      m.year = year;
+    }
+  }
+
+  function drawLine(m, last) {
+    const now = Date.now() / 1000, start = now - 86400;
+    // Each candle is [time, low, high, open, close, volume]
+    const points = m.candles.filter(c => c[0] >= start).sort((a, b) => a[0] - b[0]).map(c => [c[0], c[4]]);
+    const q = selector => m.card.querySelector(selector);
+    q(".trend").textContent = points.length ? "12h ago" : "Trend unavailable";
+    if (!points.length) return q("path").setAttribute("d", "");
+    points.push([now, last]);
+    const prices = points.map(p => p[1]);
+    const min = Math.min(...prices), span = Math.max(...prices) - min || 1;
+    q("path").setAttribute("d", "M" + points.map(([t, p]) =>
+      `${((t - start) / 86400 * 300).toFixed(1)} ${(134 - (p - min) / span * 128).toFixed(1)}`).join("L"));
+  }
+
+  async function updateMarket(m, id) {
+    const q = selector => m.card.querySelector(selector);
+    try {
+      // History failures shouldn't stop the live price
+      if (Date.now() - m.candlesAt > 60000) {
+        try {
+          m.candles = await getJSON(`${m.product}/candles?granularity=900`);
+          m.candlesAt = Date.now();
+        } catch {}
       }
-      const edit = el("button", "Edit"), remove = el("button", "Remove"), row = el("div", null, "row");
-      edit.onclick = () => {
-        editing = h;
-        for (const name of ["kind", "label", "units", "cost"]) field[name].value = h[name];
-        field.price.value = h.price ?? "";
-        syncKind();
-        $("formTitle").textContent = "Edit investment";
-        $("cancel").hidden = false;
-        form.scrollIntoView();
-      };
-      remove.onclick = () => {
-        if (remove.textContent === "Remove") return remove.textContent = "Tap again to remove";
-        holdings = holdings.filter(x => x !== h);
-        if (editing === h) resetForm();
-        store();
-        render();
-      };
-      row.append(edit, remove);
-      box.append(row);
+      try { await loadYearOpen(m); } catch {}
+      const stats = await getJSON(`${m.product}/stats`);
+      if (id !== run) return true;
+      const last = Number(stats.last), open = Number(stats.open);
+      if (!(last > 0 && open > 0)) throw new Error();
+      const diff = last - open, up = diff >= 0;
+      q(".price").textContent = usd(last);
+      q(".change").textContent = `${up ? "▲" : "▼"} ${usd(Math.abs(diff))} (${signed(diff / open * 100)}) · 24h`;
+      const ytd = m.yearOpen ? (last / m.yearOpen - 1) * 100 : null;
+      q(".ytd").textContent = ytd === null ? "YTD unavailable" : `${ytd >= 0 ? "▲" : "▼"} ${signed(ytd)} YTD`;
+      q(".ytd").className = "ytd" + (ytd === null ? "" : ytd >= 0 ? " gain" : " loss");
+      q(".low").textContent = "24h low " + usd(Number(stats.low));
+      q(".high").textContent = "24h high " + usd(Number(stats.high));
+      m.card.classList.toggle("down", !up);
+      drawLine(m, last);
+      m.updatedAt = new Date().toLocaleTimeString("en-SG");
+      q(".updated").textContent = `Updated ${m.updatedAt}`;
+      m.card.hidden = false;
+      return true;
+    } catch {
+      if (id === run && !m.card.hidden) q(".updated").textContent = `Couldn’t update. Showing the price from ${m.updatedAt}.`;
+      return !m.card.hidden;
+    }
+  }
+
+  async function updatePrices(id) {
+    if (!document.hidden) {
+      const ok = await Promise.all(markets.map(m => updateMarket(m, id)));
+      if (id !== run) return;
+      const failed = markets.filter((m, i) => !ok[i]).map(m => m.name);
+      say(failed.length ? `Couldn’t load ${failed.join(" and ")}. Retrying…` : "");
+    }
+    if (id === run) timer = setTimeout(updatePrices, 10000, id);
+  }
+
+  // Short reflections: book code and starting chapter | meaning | daily life
+  const NOTES = `
+GEN 1|God makes a good world; people break trust, yet are not abandoned.|Treat people and the planet as having worth, and own mistakes instead of shifting blame.
+GEN 12|God makes promises to an imperfect family and keeps them slowly.|Waiting is hard. Resist shortcuts when life feels stalled.
+GEN 37|Joseph’s betrayal is eventually turned toward rescue.|A setback at work or home need not be the end of your story.
+EXO 1|God hears the oppressed and leads them out.|Notice who is being worn down around you, and speak up.
+EXO 19|Freed people learn how to live with God and each other.|Good boundaries, including rest, protect freedom.
+LEV 1|Holiness touches worship, food, money and neighbours.|Faith shows in ordinary habits, such as fair dealing and care for the poor.
+NUM 1|A grumbling generation struggles to trust in the wilderness.|In in-between seasons, practise gratitude before complaint.
+DEU 1|Moses urges a new generation to remember and choose life.|Write down what you have learned and pass it on.
+JOS 1|Israel enters the land, relying on God’s promise.|Courage often means taking the next step while still unsure.
+JDG 1|Without faithful leadership, a cycle of collapse deepens.|Small compromises repeat. Break the pattern early.
+RUT 1|Loyal kindness rebuilds two shattered lives.|Show up for someone who is grieving or new.
+1SA 1|Israel gets a king; God looks at the heart.|Character matters more than image.
+2SA 1|David rises, fails badly and faces the consequences.|Success needs accountability. Apologise without excuses.
+1KI 1|Solomon’s wisdom fades and the kingdom splits.|What you give your attention to slowly shapes you.
+2KI 1|Prophets warn as both kingdoms drift towards exile.|Listen to hard feedback while there is time to change.
+1CH 1|Israel’s story is retold around David and worship.|Knowing where you come from can steady you.
+2CH 1|Kings stand or fall by whether they seek God.|Leaders set the tone, at home too.
+EZR 1|Exiles return and rebuild worship.|Rebuilding takes patience. Start with what matters most.
+NEH 1|Prayer and teamwork rebuild Jerusalem’s wall.|Plan, pray and give each person a part.
+EST 1|A hidden providence works through one woman’s courage.|Use whatever influence you have to protect others.
+JOB 1|A good man suffers, and easy explanations fail.|With hurting friends, be present before offering answers.
+PSA 1|Honest songs of trust, grief, anger and praise.|Say what you really feel in prayer, then remember what is true.
+PRO 1|Practical wisdom for speech, work, money and friends.|Pause before replying, especially online.
+ECC 1|Chasing achievement alone leaves people empty.|Enjoy today’s meal, work and company as gifts.
+SNG 1|Love and desire are celebrated as good.|Give a relationship time, delight and faithfulness.
+ISA 1|Judgement on empty religion, with hope of a coming king.|Let belief show in justice, not only words.
+ISA 40|Comfort for exiles and a servant who suffers for others.|When exhausted, you are allowed to receive strength.
+JER 1|A prophet keeps telling the truth through rejection and ruin.|Honesty can cost you. Deliver it with tears, not contempt.
+LAM 1|Grief poured out over a fallen city, with a thread of hope.|Make room to mourn. Hurrying past loss rarely helps.
+EZK 1|God is present in exile and promises new hearts.|Situations that look lifeless can change.
+DAN 1|Faithfulness under a foreign power.|Keep your convictions respectfully when the culture pushes.
+HOS 1|God’s love persists despite betrayal.|Forgiveness is costly, and it does not mean staying unsafe.
+JOL 1|Disaster becomes a call to return, and God’s Spirit is promised.|A crisis can be a moment to reset.
+AMO 1|God rejects worship that ignores the poor.|Check how your spending and work affect others.
+OBA 1|Pride and gloating over a relative’s fall are judged.|Don’t enjoy a rival’s misfortune.
+JON 1|God’s mercy reaches people Jonah dislikes.|Who do you hope never gets a second chance?
+MIC 1|Act justly, love mercy, walk humbly.|Choose one concrete act of fairness today.
+NAM 1|Cruel empires do not last forever.|Abuse of power will be answered; support those harmed.
+HAB 1|A prophet questions God and chooses trust.|Doubts can be voiced without giving up.
+ZEP 1|Warning against complacency, then joy over a restored people.|Don’t mistake comfort for being well.
+HAG 1|Rebuild God’s house before polishing your own.|Look at whether your calendar matches your priorities.
+ZEC 1|Visions encourage rebuilders and point to a humble king.|Small beginnings are worth keeping at.
+MAL 1|A tired people are called back to sincere devotion.|Notice where you are only going through the motions.
+MAT 1|Jesus arrives as the promised king, God with us.|Hope can come quietly, in ordinary and awkward circumstances.
+MAT 5|Jesus teaches the life of God’s kingdom.|Reconcile quickly, give quietly and worry less.
+MAT 24|Jesus urges watchfulness and care for “the least”.|Readiness looks like faithful daily service.
+MRK 1|A fast-moving account of Jesus’s authority and service.|Greatness means serving people who cannot repay you.
+LUK 1|Good news for the humble and the outsider.|Make space at your table for someone overlooked.
+LUK 22|Betrayal, the cross and a burial: love holds on.|When you fail someone, return rather than hide.
+JHN 1|The Word becomes flesh so people can know God.|Being fully present is a way of loving.
+JHN 13|Jesus washes feet, prays and gives himself.|Lead by doing the unglamorous job.
+JHN 20|The risen Jesus meets grief, doubt and failure.|Bring your doubts; a fresh start is possible.
+ACT 1|The Spirit forms a generous, outward-looking church.|Share what you have and cross social lines.
+ROM 1|All need grace, and grace changes how we live.|You don’t have to earn your worth, or make others earn theirs.
+1CO 1|A divided church learns that love outranks talent.|In a group dispute, ask what builds people up.
+2CO 1|Strength shown through weakness and comfort.|Your struggles can help you comfort others.
+GAL 1|Freedom through faith, expressed in love.|Stop performing for approval.
+EPH 1|A new identity and unity in Christ.|Speak truthfully and don’t let anger settle overnight.
+PHP 1|Joy and contentment even from prison.|Name one good thing instead of rehearsing worries.
+COL 1|Christ is above all, so all of life matters.|Do routine work wholeheartedly.
+1TH 1|Encouragement to live hopefully while waiting.|Encourage someone by name.
+2TH 1|Stay steady and keep working amid end-times alarm.|Check alarming claims before sharing them.
+1TI 1|Guidance for healthy leadership and contentment.|Watch the pull of money and set an example.
+2TI 1|Paul’s farewell: endure and pass it on.|Mentor someone, or thank your mentor.
+TIT 1|Sound belief shows in good conduct.|Be reliable when nobody is checking.
+PHM 1|Paul asks that a runaway slave be received as a brother.|Status should not decide how you treat anyone.
+HEB 1|Jesus is greater; keep going in faith.|Don’t face discouragement alone.
+JAS 1|Faith must act.|Listen first, and help in practical ways.
+1PE 1|Living hope under suffering.|Answer hostility without returning it.
+2PE 1|Keep growing and beware false teaching.|Test persuasive voices by their fruit.
+1JN 1|Walk in light, truth and love.|Love someone in action, not just messages.
+2JN 1|Hold together truth and love.|Be kind without pretending everything is true.
+3JN 1|Hospitality praised, self-importance rebuked.|Welcome people rather than guard your turf.
+JUD 1|Guard the faith and show mercy to doubters.|Be firm about truth and gentle with people.
+REV 1|The risen Christ encourages and corrects churches.|Ask what he might praise and correct in you.
+REV 4|Vivid visions show God on the throne amid upheaval.|Alarming headlines are not the whole picture.
+REV 12|In symbols, evil and empire rage but are limited. Faithful endurance matters.|Be wary of what demands total loyalty, whether power, money or popularity.
+REV 18|Corrupt “Babylon” falls and God makes all things new.|End the year by letting go of what cannot last and living in hope.
+TOB 1|Faithfulness and almsgiving through hardship, with God’s help close by.|Keep doing good quietly, and care for ageing parents.
+JDT 1|A courageous widow trusts God when leaders lose heart.|Act bravely and prayerfully when others give up.
+1MA 1|A people struggle to stay faithful under persecution.|Know which convictions you will not trade away.
+2MA 1|Martyrs hope in the resurrection, and the dead are prayed for.|Remember and pray for those who have died.
+WIS 1|True wisdom seeks justice and trusts that life is in God’s hands.|Ask for wisdom before asking for success.
+SIR 1|Practical teaching on humility, friendship and speech.|Be a loyal friend and guard your words.
+BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong, then begin again.`.trim().split("\n").map(line => {
+    const [key, meaning, today] = line.split("|");
+    const [id, start] = key.split(" ");
+    return { id, start: +start, meaning, today };
+  });
+
+  // Book names as they appear in the Mass readings, matched to the reflection codes
+  const BOOKS = "Genesis:GEN,Exodus:EXO,Leviticus:LEV,Numbers:NUM,Deuteronomy:DEU,Joshua:JOS,Judges:JDG,Ruth:RUT,1 Samuel:1SA,2 Samuel:2SA,1 Kings:1KI,2 Kings:2KI,1 Chronicles:1CH,2 Chronicles:2CH,Ezra:EZR,Nehemiah:NEH,Tobit:TOB,Judith:JDT,Esther:EST,1 Maccabees:1MA,2 Maccabees:2MA,Job:JOB,Psalm:PSA,Proverbs:PRO,Ecclesiastes:ECC,Qoheleth:ECC,Song of:SNG,Wisdom:WIS,Ecclesiasticus:SIR,Sirach:SIR,Isaiah:ISA,Jeremiah:JER,Lamentations:LAM,Baruch:BAR,Ezekiel:EZK,Daniel:DAN,Hosea:HOS,Joel:JOL,Amos:AMO,Obadiah:OBA,Jonah:JON,Micah:MIC,Nahum:NAM,Habakkuk:HAB,Zephaniah:ZEP,Haggai:HAG,Zechariah:ZEC,Malachi:MAL,Matthew:MAT,Mark:MRK,Luke:LUK,John:JHN,Acts:ACT,Romans:ROM,1 Corinthians:1CO,2 Corinthians:2CO,Galatians:GAL,Ephesians:EPH,Philippians:PHP,Colossians:COL,1 Thessalonians:1TH,2 Thessalonians:2TH,1 Timothy:1TI,2 Timothy:2TI,Titus:TIT,Philemon:PHM,Hebrews:HEB,James:JAS,1 Peter:1PE,2 Peter:2PE,1 John:1JN,2 John:2JN,3 John:3JN,Jude:JUD,Revelation:REV,Apocalypse:REV"
+    .split(",").map(pair => pair.split(":"));
+
+  const plain = html => new DOMParser().parseFromString(html || "", "text/html").body.textContent.trim();
+
+  function showMeaning(sources) {
+    const found = new Map();
+    sources.forEach(source => {
+      const match = BOOKS.find(([name]) => source.startsWith(name));
+      if (!match) return;
+      const [name, id] = match;
+      const chapter = +(source.slice(name.length).match(/\d+/)?.[0] || 1);
+      const note = NOTES.filter(n => n.id === id && n.start <= chapter).pop();
+      if (note && !found.has(note)) found.set(note, name === "Psalm" ? "Psalms" : name);
+    });
+    $("meaning").replaceChildren(...[...found].map(([n, book]) => {
+      const box = el("div");
+      box.append(el("h2", book), el("p", n.meaning), el("p", "Today: " + n.today, "muted"));
+      return box;
+    }), el("p", "General notes on each book, not official Church teaching.", "note"));
+  }
+
+  function showMass(data) {
+    $("day").textContent = plain(data.day) || plain(data.date);
+    const parts = [["Mass_R1", "First reading"], ["Mass_Ps", "Responsorial psalm"], ["Mass_R2", "Second reading"],
+      ["Mass_GA", "Gospel acclamation"], ["Mass_G", "Gospel"]].filter(([key]) => data[key]?.text);
+    $("passage").replaceChildren(...parts.map(([key, title]) => {
+      const box = el("div");
+      const text = el("div");
+      text.innerHTML = data[key].text;
+      box.append(el("h2", title), el("p", plain(data[key].source), "muted"), text);
       return box;
     }));
-    $("summary").replaceChildren(el("p", "Total value (USD)", "muted"), el("p", usd(value), "price"));
-    if (cost) $("summary").append(gainLine(value, cost));
-    if (!holdings.length) $("summary").append(el("p", "Add your first investment below.", "muted"));
-    if (missing) $("summary").append(el("p", `Total leaves out ${missing} without a live price.`, "muted"));
+    // Gospel first
+    showMeaning(["Mass_G", "Mass_R1", "Mass_R2", "Mass_Ps"].filter(key => data[key]).map(key => plain(data[key].source)));
   }
 
-  async function loadLive() {
-    await Promise.all(["BTC-USD", "PAXG-USD"].map(async p => {
-      try {
-        const last = Number((await getJSON(`${p}/stats`)).last);
-        if (last > 0) live[p] = last;
-      } catch {}
-    }));
-    render();
+  // Universalis sends the day's readings as a script that calls universalisCallback
+  let massTimer;
+  function loadReading() {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    $("readings").hidden = false;
+    $("day").textContent = d.toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long" });
+    $("passage").textContent = "Loading…";
+    $("meaning").replaceChildren();
+    const script = document.createElement("script");
+    const fail = () => { $("passage").textContent = "Couldn’t load today’s readings. Use the Universalis link below."; };
+    clearTimeout(massTimer);
+    const wait = massTimer = setTimeout(fail, 10000);
+    window.universalisCallback = data => {
+      clearTimeout(massTimer);
+      showMass(data);
+    };
+    script.src = `https://universalis.com/${stamp}/jsonpmass.js`;
+    script.onerror = () => { clearTimeout(wait); if (wait === massTimer) fail(); };
+    script.onload = () => script.remove();
+    document.head.append(script);
   }
 
-  field.kind.onchange = () => {
-    syncKind();
-    if (!field.label.value) field.label.value = { "BTC-USD": "Bitcoin", "PAXG-USD": "Gold" }[field.kind.value] || "";
-  };
-  $("cancel").onclick = resetForm;
-  form.onsubmit = e => {
-    e.preventDefault();
-    const h = { kind: field.kind.value, label: field.label.value.trim(), units: +field.units.value, cost: +field.cost.value };
-    if (!h.kind) h.price = +field.price.value;
-    if (editing) holdings[holdings.indexOf(editing)] = h; else holdings.push(h);
-    resetForm();
-    store();
-    render();
-    loadLive();
-  };
-
-  function sync() {
-    const on = location.hash === "#investments";
-    $("investments").hidden = !on;
-    if (on) { render(); loadLive(); }
-    if (location.hash === "#daily-agenda") $("title").textContent = "Welcome Back";
+  function show() {
+    if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#daily-agenda");
+    const name = screens[location.hash.slice(1)];
+    $("title").textContent = name;
+    document.title = name;
+    const agenda = location.hash === "#daily-agenda";
+    $("today").hidden = $("heading").hidden = !agenda;
+    if (agenda) {
+      const now = new Date(), hour = now.getHours();
+      $("title").textContent = hour < 12 ? "Good Morning" : hour < 18 ? "Good Afternoon" : "Good Evening";
+      $("today").textContent = now.toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    }
+    document.querySelectorAll("#tabs a").forEach(a =>
+      a.hash === location.hash ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    list.replaceChildren();
+    say("");
+    if (agenda) loadHeadlines("/api/sg-news", "#daily-agenda", "Loading headlines…", "No headlines found.");
+    run++;
+    clearTimeout(timer);
+    clearTimeout(massTimer);
+    $("prices").hidden = location.hash !== "#prices";
+    markets.forEach(m => m.card.hidden = true);
+    $("readings").hidden = true;
+    $("investments").hidden = location.hash !== "#investments";
+    if (location.hash === "#readings") loadReading();
+    $("football").hidden = true;
+    if (location.hash === "#news") {
+      loadFootball();
+    }
+    if (location.hash === "#prices") {
+      say("Loading prices…");
+      updatePrices(run);
+    }
   }
-  window.addEventListener("hashchange", sync);
-  sync();
-})();
+
+  window.addEventListener("hashchange", show);
+  show();
+
+  // Hide the loading screen once the page and font are ready, or after 4s on a slow connection
+       const now = new Date();
+      $("title").textContent = "Welcome Back";
+  Promise.race([Promise.all([loaded.then(() => document.fonts.ready), wait(500)]), wait(4000)])
+    .then(() => $("loader").hidden = true);
 </script>
+</body>
+</html>
