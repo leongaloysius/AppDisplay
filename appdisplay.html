@@ -79,6 +79,12 @@
   @keyframes enter { from { transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { main { animation: none; } a { transition: none; } }
   @media (prefers-reduced-transparency: reduce) { #tabs, li a, .card, .price-card { background: #2b313c; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  /* Page scrolls above the tab bar, not behind it */
+  html, body { height: 100%; }
+  body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
+  #tabs { position: static; order: 2; flex-shrink: 0;
+    margin: 6px auto max(2px, calc(env(safe-area-inset-bottom, 0px) - 18px)); }
 </style>
 </head>
 <body>
@@ -510,6 +516,7 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
   }
 
   function show() {
+   document.querySelector("main").scrollTop = 0;
     if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#daily-agenda");
     const name = screens[location.hash.slice(1)];
     $("title").textContent = name;
