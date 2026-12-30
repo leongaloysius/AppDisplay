@@ -214,22 +214,23 @@
     const info = [event.league?.name, when].filter(Boolean).join(", ");
     $(id).replaceChildren(match, el("p", info, "note"));
   }
-  // Goals and key incidents, from ESPN's match summary
+   // Goals, key incidents and line-ups, from ESPN's match summary
   async function loadIncidents(event) {
     const box = el("div", "Loading match events…", "note");
     $("last").append(box);
     try {
       const league = event.league?.slug || "all";
       const data = await espn(`site/v2/sports/soccer/${league}/summary?event=${event.id}`);
-      if (!data.keyEvents?.length) {
-        box.textContent = "No match events available.";
-        return;
-      }
 
-      const section = (title, events, icon) => {
+      const block = title => {
         const wrap = el("div");
-        wrap.style.cssText = "text-align:left;margin-top:8px";
+        wrap.style.cssText = "text-align:left;margin-top:14px";
         wrap.append(el("h2", title));
+        return wrap;
+      };
+
+      const eventSection = (title, events, icon) => {
+        const wrap = block(title);
         if (!events.length) wrap.append(el("p", "None"));
         events.forEach(e => {
           const type = e.type?.text || "";
@@ -239,21 +240,66 @@
           const line = el("p", `${e.clock?.displayValue || ""} ${icon(type)} ${player}${team ? ` (${team})` : ""}${detail}`);
           line.style.marginTop = "6px";
           wrap.append(line);
+
+          // The second player listed on a goal is the assist
+          const assist = e.participants?.[1]?.athlete?.displayName;
+          if (e.scoringPlay && assist && !/own goal|penalty/i.test(type)) {
+            wrap.append(el("p", `🅰️ Assist: ${assist}`));
+          }
         });
         return wrap;
       };
 
-      const events = data.keyEvents.filter(e => !e.shootout);
+      const lineups = () => {
+        const teams = (data.rosters || [])
+          .map(t => ({ ...t, starters: (t.roster || []).filter(p => p.starter) }))
+          .filter(t => t.starters.length)
+          .sort((a, b) => (a.homeAway === "home" ? -1 : 1));
+        if (!teams.length) return null;
+
+        const wrap = block("Starting XI");
+        const grid = el("div");
+        grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px";
+        teams.forEach(t => {
+          const column = el("div");
+          const name = el("h2", t.team?.shortDisplayName || t.team?.displayName || "");
+          name.style.marginTop = "8px";
+          column.append(name);
+          if (t.formation) column.append(el("p", t.formation));
+          // Goalkeeper first
+          t.starters
+            .sort((a, b) => (b.position?.abbreviation === "G") - (a.position?.abbreviation === "G"))
+            .forEach(p => {
+              const line = el("p", `${p.jersey || ""} ${p.athlete?.displayName || ""}`.trim());
+              line.style.marginTop = "6px";
+              column.append(line);
+            });
+          grid.append(column);
+        });
+        wrap.append(grid);
+        return wrap;
+      };
+
+      const events = (data.keyEvents || []).filter(e => !e.shootout);
       const goals = events.filter(e => e.scoringPlay);
       const incidents = events.filter(e => !e.scoringPlay &&
         /red card|penalty|VAR/i.test(e.type?.text || ""));
 
-      box.replaceChildren(
-        section("Goals", goals, () => "⚽"),
-        section("Key incidents", incidents, type => /red card/i.test(type) ? "🟥" : "⚠️")
-      );
+      const sections = [];
+      if (data.keyEvents?.length) {
+        sections.push(eventSection("Goals", goals, () => "⚽"));
+        if (incidents.length) {
+          sections.push(eventSection("Key incidents", incidents, type => /red card/i.test(type) ? "🟥" : "⚠️"));
+        }
+      } else {
+        sections.push(el("p", "No match events available."));
+      }
+      const xi = lineups();
+      if (xi) sections.push(xi);
+
+      box.replaceChildren(...sections);
     } catch {
-      box.textContent = "Couldn’t load match events.";
+      box.textContent = "Couldn’t load match details.";
     }
   }
   async function loadMatch(id, played) {
