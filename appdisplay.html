@@ -25,11 +25,11 @@
       radial-gradient(70% 40% at 20% 78%, #5b5f78, transparent 70%),
       radial-gradient(50% 30% at 85% 92%, #a08a7c, transparent 70%),
       linear-gradient(#59616f, #1b1f27); }
-  main { min-height: 100vh; min-height: 100dvh; margin-left: 90px; padding: calc(24px + env(safe-area-inset-top, 0px)) 12px 24px; display: flex; flex-direction: column; align-items: center; gap: 24px; animation: enter .25s ease-out; }
+  main { min-height: 100vh; min-height: 100dvh; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(120px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 24px; animation: enter .25s ease-out; }
   [hidden] { display: none !important; }
 
   #tabs, li a, .card, .price-card { background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--shine); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-  #tabs { position: fixed; z-index: 1; left: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: 78px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 28px; overflow-y: auto; }
+  #tabs { position: fixed; z-index: 1; left: 0; right: 0; margin: 0 auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 16px); max-width: 440px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; border-radius: 28px; }
   a { text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; transition: transform .15s, filter .2s; }
   a:hover { filter: brightness(1.15); }
   a:active { transform: scale(.96); }
@@ -77,11 +77,6 @@
   #passage h2 { margin-bottom: 8px; }
   /* Transform only: fading opacity would switch the blur off until the fade ends */
   @keyframes enter { from { transform: translateY(8px); } }
-  @media (min-width: 700px) {
-    #tabs { width: 210px; }
-    #tabs a { flex-direction: row; padding: 10px; gap: 12px; font-size: 15px; }
-    main { margin-left: 222px; }
-  }
   @media (prefers-reduced-motion: reduce) { main { animation: none; } a { transition: none; } }
   @media (prefers-reduced-transparency: reduce) { #tabs, li a, .card, .price-card { background: #2b313c; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 </style>
@@ -537,7 +532,6 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
     $("football").hidden = true;
     if (location.hash === "#news") {
       loadFootball();
-      loadHeadlines("/api/news", "#news", "Loading Arsenal news…", "No Arsenal news from today or yesterday.");
     }
     if (location.hash === "#prices") {
       say("Loading prices…");
