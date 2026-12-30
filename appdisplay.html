@@ -214,14 +214,57 @@
     const info = [event.league?.name, when].filter(Boolean).join(", ");
     $(id).replaceChildren(match, el("p", info, "note"));
   }
+  // Goals and key incidents, from ESPN's match summary
+  async function loadIncidents(event) {
+    const box = el("div", "Loading match events…", "note");
+    $("last").append(box);
+    try {
+      const league = event.league?.slug || "all";
+      const data = await espn(`site/v2/sports/soccer/${league}/summary?event=${event.id}`);
+      if (!data.keyEvents?.length) {
+        box.textContent = "No match events available.";
+        return;
+      }
 
+      const section = (title, events, icon) => {
+        const wrap = el("div");
+        wrap.style.cssText = "text-align:left;margin-top:8px";
+        wrap.append(el("h2", title));
+        if (!events.length) wrap.append(el("p", "None"));
+        events.forEach(e => {
+          const type = e.type?.text || "";
+          const player = e.participants?.[0]?.athlete?.displayName || e.shortText || type;
+          const team = e.team?.displayName;
+          const detail = /own goal|penalty|red card|VAR/i.test(type) ? ` – ${type}` : "";
+          const line = el("p", `${e.clock?.displayValue || ""} ${icon(type)} ${player}${team ? ` (${team})` : ""}${detail}`);
+          line.style.marginTop = "6px";
+          wrap.append(line);
+        });
+        return wrap;
+      };
+
+      const events = data.keyEvents.filter(e => !e.shootout);
+      const goals = events.filter(e => e.scoringPlay);
+      const incidents = events.filter(e => !e.scoringPlay &&
+        /red card|penalty|VAR/i.test(e.type?.text || ""));
+
+      box.replaceChildren(
+        section("Goals", goals, () => "⚽"),
+        section("Key incidents", incidents, type => /red card/i.test(type) ? "🟥" : "⚠️")
+      );
+    } catch {
+      box.textContent = "Couldn’t load match events.";
+    }
+  }
   async function loadMatch(id, played) {
     try {
       const events = await schedule(!played);
       const matches = events
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
-      showMatch(id, played ? matches.at(-1) : matches[0], played);
+            const match = played ? matches.at(-1) : matches[0];
+      showMatch(id, match, played);
+      if (played && match) loadIncidents(match);
     } catch {
       $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
     }
