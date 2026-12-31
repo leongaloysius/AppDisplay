@@ -773,5 +773,94 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
   Promise.race([Promise.all([loaded.then(() => document.fonts.ready), wait(500)]), wait(4000)])
     .then(() => $("loader").hidden = true);
 </script>
+<!-- Loading skeletons: placeholders shown while data loads. -->
+<style>
+  .skel { display: grid; gap: 12px; width: 100%; text-align: left; }
+  .skel i { display: block; position: relative; overflow: hidden; height: 14px; border-radius: 8px; background: rgb(255 255 255 / .09); }
+  .skel i::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent);
+    animation: shimmer 1.6s ease-in-out infinite; }
+  @keyframes shimmer { to { transform: translateX(100%); } }
+  .skel-card { padding: 22px; border-radius: 28px; border: 1px solid var(--edge); background: var(--glass); }
+  #skel-list, #skel-prices { max-width: 420px; }
+  #skel-list:empty, #skel-prices:empty { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* Real content slides in gently. Transform only, so blur effects keep working. */
+  #list li, .price-card, #last > *, #next > *, #table > *, #passage > *, #meaning > * { animation: enter .35s ease-out; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skel i::after, #list li, .price-card, #last > *, #next > *, #table > *, #passage > *, #meaning > * { animation: none; }
+  }
+</style>
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const status = get("status");
+
+  // Placeholder lines, one per width given
+  function skeleton(widths, card, tall) {
+    const box = document.createElement("div");
+    box.className = card ? "skel skel-card" : "skel";
+    box.setAttribute("aria-hidden", "true");
+    widths.forEach((width, n) => {
+      const bar = document.createElement("i");
+      bar.style.width = width + "%";
+      if (tall === n) bar.style.height = "120px";
+      box.append(bar);
+    });
+    return box;
+  }
+
+  // Containers for headlines and prices, kept separate from your own elements
+  const holder = (id, before) => {
+    const box = document.createElement("div");
+    box.id = id;
+    box.className = "skel";
+    before.before(box);
+    return box;
+  };
+  const news = holder("skel-list", get("list"));
+  const prices = holder("skel-prices", get("prices"));
+
+  const fill = (box, count, make) => {
+    if (box.children.length !== count) box.replaceChildren(...Array.from({ length: count }, make));
+  };
+
+  const shapes = {
+    last: [100, 55], next: [100, 55],
+    table: [100, 100, 100, 100, 100, 100],
+    passage: [35, 100, 96, 90, 98, 60]
+  };
+
+  function sync() {
+    const text = status.hidden ? "" : status.textContent;
+    fill(news, text.startsWith("Loading headlines") ? 4 : 0, () => skeleton([95, 70, 40], true));
+
+    const waiting = get("prices").hidden ? 0 : document.querySelectorAll(".price-card[hidden]").length;
+    fill(prices, waiting, () => skeleton([60, 45, 35, 100, 80], true, 3));
+
+    // The skeletons replace the visible "Loading" text; screen readers still hear it
+    status.classList.toggle("sr-only", text.startsWith("Loading"));
+
+    for (const [id, widths] of Object.entries(shapes)) {
+      const box = get(id);
+      if (box.textContent.trim() === "Loading…") box.replaceChildren(skeleton(widths));
+    }
+  }
+
+  // Show skeletons again, not an old error, when you return to a tab
+  window.addEventListener("hashchange", () => {
+    ["last", "next", "table"].forEach(id => {
+      if (get(id).textContent.startsWith("Couldn’t")) get(id).textContent = "Loading…";
+    });
+    sync();
+  });
+
+  new MutationObserver(sync).observe(document.querySelector("main"),
+    { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  sync();
+})();
+</script>
 </body>
 </html>
