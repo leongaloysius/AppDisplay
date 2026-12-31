@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<link rel="preconnect" href="https://api.exchange.coinbase.com" crossorigin>
+<link rel="preconnect" href="https://site.api.espn.com" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>appdesign</title>
@@ -380,10 +382,11 @@
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
       const match = played ? matches.at(-1) : matches[0];
-      const details = played && match ? await loadIncidents(match) : null;
       showMatch(id, match, played);
-      if (details) $(id).append(details);
-      if (!played && match) watchLineups(match, visit);
+if (!match) return;
+if (!played) return watchLineups(match, visit);
+const details = await loadIncidents(match);
+if (visit === run) $(id).append(details);
     } catch {
       $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
     }
@@ -482,15 +485,13 @@
   async function updateMarket(m, id) {
     const q = selector => m.card.querySelector(selector);
     try {
-      // History failures shouldn't stop the live price
-      if (Date.now() - m.candlesAt > 60000) {
-        try {
-          m.candles = await getJSON(`${m.product}/candles?granularity=900`);
-          m.candlesAt = Date.now();
-        } catch {}
-      }
-      try { await loadYearOpen(m); } catch {}
-      const stats = await getJSON(`${m.product}/stats`);
+    const candles = Date.now() - m.candlesAt > 60000
+  ? getJSON(`${m.product}/candles?granularity=900`)
+      .then(data => { m.candles = data; m.candlesAt = Date.now(); })
+      .catch(() => {})
+  : null;
+const year = loadYearOpen(m).catch(() => {});
+const [stats] = await Promise.all([getJSON(`${m.product}/stats`), candles, year]);
       if (id !== run) return true;
       const last = Number(stats.last), open = Number(stats.open);
       if (!(last > 0 && open > 0)) throw new Error();
@@ -515,7 +516,11 @@
 
   async function updatePrices(id) {
   if (!document.hidden) {
-    const ok = await Promise.all(markets.map(m => updateMarket(m, id)));
+   const ok = await Promise.all(markets.map(async m => {
+  const good = await updateMarket(m, id);
+  if (good && id === run) { m.card.hidden = false; say(""); }
+  return good;
+}));
     if (id !== run) return;
     markets.forEach((m, i) => { if (ok[i]) m.card.hidden = false; });   // new line
     const failed = markets.filter((m, i) => !ok[i]).map(m => m.name);
