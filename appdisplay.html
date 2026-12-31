@@ -106,6 +106,19 @@
     #loader.done { display: none; }
     main, #tabs { transition: none; }
   }
+  /* Directional tab slide */
+  html.sliding main { view-transition-name: page; }
+  html.sliding::view-transition-old(root) { display: none; }
+  html.sliding::view-transition-new(root) { animation: none; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-old(page), ::view-transition-new(page) {
+    animation: .38s cubic-bezier(.22,.8,.25,1) both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(page) { animation-name: slide-out; }
+  ::view-transition-new(page) { animation-name: slide-in; }
+  @keyframes slide-out { to { transform: translateX(calc(var(--dir) * -100%)); } }
+  @keyframes slide-in { from { transform: translateX(calc(var(--dir) * 100%)); } }
 </style>
 </head>
 <body>
@@ -918,7 +931,34 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
     }
   }
 
-  window.addEventListener("hashchange", show);
+    const tabOrder = Object.keys(screens);
+  let slide = 0;
+
+  window.addEventListener("hashchange", e => {
+    const from = tabOrder.indexOf(new URL(e.oldURL).hash.slice(1));
+    const to = tabOrder.indexOf(location.hash.slice(1));
+    if (from < 0 || to < 0 || from === to ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return show();
+
+    const dir = to > from ? 1 : -1;
+
+    // Older browsers: a short slide-in of the new tab only
+    if (!document.startViewTransition) {
+      show();
+      document.querySelector("main").animate(
+        [{ transform: `translateX(${dir * 40}px)` }, { transform: "none" }],
+        { duration: 300, easing: "ease-out" });
+      return;
+    }
+
+    const root = document.documentElement;
+    const id = ++slide;
+    root.style.setProperty("--dir", dir);
+    root.classList.add("sliding");
+    document.startViewTransition(show).finished.finally(() => {
+      if (id === slide) root.classList.remove("sliding");
+    });
+  });
   show();
 
   // Hide the loading screen once the page and font are ready, or after 4s on a slow connection
