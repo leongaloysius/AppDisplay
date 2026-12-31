@@ -5,6 +5,20 @@
 <link rel="preconnect" href="https://api.exchange.coinbase.com" crossorigin>
 <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+  const canvas = document.createElement("canvas");
+  canvas.width = 1170;  // iPhone 13 screen
+  canvas.height = 2532;
+  const paint = canvas.getContext("2d");
+  paint.fillStyle = "#000";
+  paint.fillRect(0, 0, canvas.width, canvas.height);
+
+  const splash = document.createElement("link");
+  splash.rel = "apple-touch-startup-image";
+  splash.href = canvas.toDataURL("image/png");
+  document.head.append(splash);
+</script>
 <style>html { background: #000; }</style>
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
