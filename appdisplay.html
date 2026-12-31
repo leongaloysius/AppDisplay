@@ -89,6 +89,13 @@
   main { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
   #tabs { position: static; order: 2; flex-shrink: 0;
     margin: 6px auto max(2px, calc(env(safe-area-inset-bottom, 0px) - 18px)); }
+  #loader { transition: transform .7s cubic-bezier(.76,0,.24,1), border-radius .7s;
+    box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
+  #loader.done { transform: translateY(-105%); border-radius: 0 0 40px 40px; }
+  main, #tabs { transition: transform .7s cubic-bezier(.22,1,.36,1) .15s; }
+  body:has(#loader:not(.done)) main { transform: translateY(56px); }
+  body:has(#loader:not(.done)) #tabs { transform: translateY(120%); }
+  @media (prefers-reduced-motion: reduce) { #loader, main, #tabs { transition: none; } }
 </style>
 </head>
 <body>
@@ -908,7 +915,10 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
          const loaded = new Promise(done => window.addEventListener("load", done));
   const wait = ms => new Promise(done => setTimeout(done, ms));
   Promise.race([Promise.all([loaded.then(() => document.fonts.ready), wait(500)]), wait(4000)])
-    .then(() => $("loader").hidden = true);
+        .then(() => {
+      $("loader").classList.add("done");
+      setTimeout(() => $("loader").hidden = true, 800);
+    });
 </script>
 <!-- Loading skeletons: placeholders shown while data loads. -->
 <style>
