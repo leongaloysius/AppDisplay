@@ -250,18 +250,52 @@
         return wrap;
       };
 
-      const lineups = () => {
+           const lineups = () => {
+        // Substitution events list the player coming on first, then the player going off
+        const cameOn = new Map(), wentOff = new Map();
+        (data.keyEvents || [])
+          .filter(e => /substitution/i.test(e.type?.text || ""))
+          .forEach(e => {
+            const [on, off] = (e.participants || []).map(p => String(p.athlete?.id));
+            const minute = e.clock?.displayValue || "";
+            if (on) cameOn.set(on, minute);
+            if (off) wentOff.set(off, minute);
+          });
+
+        const id = p => String(p.athlete?.id);
+        const flag = v => v === true || v?.didSub === true;
+        const isOn = p => !p.starter && (cameOn.has(id(p)) || flag(p.subbedIn));
+        const isOff = p => wentOff.has(id(p)) || flag(p.subbedOut);
+        // Sorts 45'+2' before 46'
+        const order = p => {
+          const [min = 999, extra = 0] = ((cameOn.get(id(p)) || "").match(/\d+/g) || []).map(Number);
+          return min * 100 + extra;
+        };
+
         const teams = (data.rosters || [])
-          .map(t => ({ ...t, starters: (t.roster || []).filter(p => p.starter) }))
-          .filter(t => t.starters.length)
+          .filter(t => (t.roster || []).some(p => p.starter))
           .sort((a, b) => (a.homeAway === "home" ? -1 : 1));
         if (!teams.length) return null;
 
-                const wrap = el("details");
+        const playerLine = p => {
+          const line = el("p", `${p.jersey || ""} ${p.athlete?.displayName || ""}`.trim());
+          line.style.marginTop = "6px";
+          const mark = (arrow, minute, color) => {
+            const span = el("span", ` ${arrow} ${minute || ""}`);
+            span.style.cssText = `color:${color};white-space:nowrap;font-weight:600`;
+            line.append(span);
+          };
+          if (isOn(p)) mark("▲", cameOn.get(id(p)), "#7ff0c0");
+          if (isOff(p)) mark("▼", wentOff.get(id(p)), "#ff95aa");
+          return line;
+        };
+
+        const wrap = el("details");
         wrap.style.cssText = "text-align:left;margin-top:14px";
-        const toggle = el("summary", "Starting XI");
+        const toggle = el("summary", "Starting XI and substitutes");
         toggle.style.cssText = "cursor:pointer;padding:12px 16px;border-radius:18px;background:rgb(255 255 255 / .12);color:#f7f8fa;font-size:15px;font-weight:600";
         wrap.append(toggle);
+
         const grid = el("div");
         grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px";
         teams.forEach(t => {
@@ -270,14 +304,22 @@
           name.style.marginTop = "8px";
           column.append(name);
           if (t.formation) column.append(el("p", t.formation));
+
+          const addGroup = (title, players) => {
+            if (!players.length) return;
+            const heading = el("h2", title);
+            heading.style.cssText = "margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)";
+            column.append(heading, ...players.map(playerLine));
+          };
+
           // Goalkeeper first
-          t.starters
-            .sort((a, b) => (b.position?.abbreviation === "G") - (a.position?.abbreviation === "G"))
-            .forEach(p => {
-              const line = el("p", `${p.jersey || ""} ${p.athlete?.displayName || ""}`.trim());
-              line.style.marginTop = "6px";
-              column.append(line);
-            });
+          const starters = t.roster
+            .filter(p => p.starter)
+            .sort((a, b) => (b.position?.abbreviation === "G") - (a.position?.abbreviation === "G"));
+          column.append(...starters.map(playerLine));
+
+          addGroup("Substituted on", t.roster.filter(isOn).sort((a, b) => order(a) - order(b)));
+          addGroup("Unused substitutes", t.roster.filter(p => !p.starter && !isOn(p)));
           grid.append(column);
         });
         wrap.append(grid);
