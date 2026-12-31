@@ -506,7 +506,6 @@
       drawLine(m, last);
       m.updatedAt = new Date().toLocaleTimeString("en-SG");
       q(".updated").textContent = `Updated ${m.updatedAt}`;
-      m.card.hidden = false;
       return true;
     } catch {
       if (id === run && !m.card.hidden) q(".updated").textContent = `Couldn’t update. Showing the price from ${m.updatedAt}.`;
@@ -515,14 +514,15 @@
   }
 
   async function updatePrices(id) {
-    if (!document.hidden) {
-      const ok = await Promise.all(markets.map(m => updateMarket(m, id)));
-      if (id !== run) return;
-      const failed = markets.filter((m, i) => !ok[i]).map(m => m.name);
-      say(failed.length ? `Couldn’t load ${failed.join(" and ")}. Retrying…` : "");
-    }
-    if (id === run) timer = setTimeout(updatePrices, 10000, id);
+  if (!document.hidden) {
+    const ok = await Promise.all(markets.map(m => updateMarket(m, id)));
+    if (id !== run) return;
+    markets.forEach((m, i) => { if (ok[i]) m.card.hidden = false; });   // new line
+    const failed = markets.filter((m, i) => !ok[i]).map(m => m.name);
+    say(failed.length ? `Couldn’t load ${failed.join(" and ")}. Retrying…` : "");
   }
+  if (id === run) timer = setTimeout(updatePrices, 10000, id);
+}
 
   // Short reflections: book code and starting chapter | meaning | daily life
   const NOTES = `
