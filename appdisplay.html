@@ -654,29 +654,73 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
     showMeaning(["Mass_G", "Mass_R1", "Mass_R2", "Mass_Ps"].filter(key => data[key]).map(key => plain(data[key].source)));
   }
 
-  // Universalis sends the day's readings as a script that calls universalisCallback
-  let massTimer;
+    // Universalis sends the day's readings as a script that calls universalisCallback.
+  // They are saved, and only replaced once the date changes at 12:00 am.
+  const MASS_KEY = "massReading";
+  let massTimer, midnightTimer, shownStamp = "", massCache = null;
+  try { massCache = JSON.parse(localStorage.getItem(MASS_KEY)); } catch {}
+
+  // Reload at midnight if the Readings tab is still open
+  function scheduleMidnight() {
+    clearTimeout(midnightTimer);
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    midnightTimer = setTimeout(() => {
+      if (location.hash === "#readings") loadReading();
+    }, midnight - now + 1000);
+  }
+
   function loadReading() {
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
     $("readings").hidden = false;
+    scheduleMidnight();
+
+    // Same day and already on screen: keep it
+    if (shownStamp === stamp) return;
+
+    // Same day, saved from earlier (e.g. the app was closed and reopened)
+    if (massCache?.stamp === stamp) {
+      showMass(massCache.data);
+      shownStamp = stamp;
+      return;
+    }
+
+    // New day: fetch the next readings
+    shownStamp = "";
     $("day").textContent = d.toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long" });
     $("passage").textContent = "Loading…";
     $("meaning").replaceChildren();
+
+    const fail = () => {
+      if (!massCache) {
+        $("passage").textContent = "Couldn’t load today’s readings. Use the Universalis link below.";
+        return;
+      }
+      showMass(massCache.data);
+      $("passage").prepend(el("p", "Couldn’t load today’s readings. Showing the last saved ones.", "note"));
+    };
+
     const script = document.createElement("script");
-    const fail = () => { $("passage").textContent = "Couldn’t load today’s readings. Use the Universalis link below."; };
     clearTimeout(massTimer);
     const wait = massTimer = setTimeout(fail, 10000);
     window.universalisCallback = data => {
       clearTimeout(massTimer);
       showMass(data);
+      shownStamp = stamp;
+      massCache = { stamp, data };
+      try { localStorage.setItem(MASS_KEY, JSON.stringify(massCache)); } catch {}
     };
     script.src = `https://universalis.com/${stamp}/jsonpmass.js`;
-    script.onerror = () => { clearTimeout(wait); if (wait === massTimer) fail(); };
+    script.onerror = () => { script.remove(); clearTimeout(wait); if (wait === massTimer) fail(); };
     script.onload = () => script.remove();
     document.head.append(script);
   }
 
+  // Phones pause timers in the background, so check the date again on return
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && location.hash === "#readings") loadReading();
+  });
   function show() {
    document.querySelector("main").scrollTop = 0;
     if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#daily-agenda");
