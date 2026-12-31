@@ -521,13 +521,10 @@ const [stats] = await Promise.all([getJSON(`${m.product}/stats`), candles, year]
 
   async function updatePrices(id) {
   if (!document.hidden) {
-   const ok = await Promise.all(markets.map(async m => {
-  const good = await updateMarket(m, id);
-  if (good && id === run) { m.card.hidden = false; say(""); }
-  return good;
-}));
+    const ok = await Promise.all(markets.map(m => updateMarket(m, id)));
     if (id !== run) return;
-    markets.forEach((m, i) => { if (ok[i]) m.card.hidden = false; });   // new line
+    // Both requests have finished, so reveal the cards together
+    markets.forEach((m, i) => { if (ok[i]) m.card.hidden = false; });
     const failed = markets.filter((m, i) => !ok[i]).map(m => m.name);
     say(failed.length ? `Couldn’t load ${failed.join(" and ")}. Retrying…` : "");
   }
