@@ -214,22 +214,96 @@
     const info = [event.league?.name, when].filter(Boolean).join(", ");
     $(id).replaceChildren(match, el("p", info, "note"));
   }
-   // Goals, key incidents and line-ups, from ESPN's match summary
-  async function loadIncidents(event) {
-       const box = el("div", null, "note");
-    try {
-      const league = event.league?.slug || "all";
-      const data = await espn(`site/v2/sports/soccer/${league}/summary?event=${event.id}`);
+   // Line-up dropdown, shared by the latest result and the next fixture
+  function lineups(data, title, upcoming) {
+    // Substitution events list the player coming on first, then the player going off
+    const cameOn = new Map(), wentOff = new Map();
+    (data.keyEvents || [])
+      .filter(e => /substitution/i.test(e.type?.text || ""))
+      .forEach(e => {
+        const [on, off] = (e.participants || []).map(p => String(p.athlete?.id));
+        const minute = e.clock?.displayValue || "";
+        if (on) cameOn.set(on, minute);
+        if (off) wentOff.set(off, minute);
+      });
 
-      const block = title => {
+    const id = p => String(p.athlete?.id);
+    const flag = v => v === true || v?.didSub === true;
+    const isOn = p => !p.starter && (cameOn.has(id(p)) || flag(p.subbedIn));
+    const isOff = p => wentOff.has(id(p)) || flag(p.subbedOut);
+    // Sorts 45'+2' before 46'
+    const order = p => {
+      const [min = 999, extra = 0] = ((cameOn.get(id(p)) || "").match(/\d+/g) || []).map(Number);
+      return min * 100 + extra;
+    };
+
+    const teams = (data.rosters || [])
+      .filter(t => (t.roster || []).some(p => p.starter))
+      .sort((a, b) => (a.homeAway === "home" ? -1 : 1));
+    if (!teams.length) return null;
+
+    const playerLine = p => {
+      const line = el("p", `${p.jersey || ""} ${p.athlete?.displayName || ""}`.trim());
+      line.style.marginTop = "6px";
+      const mark = (arrow, minute, color) => {
+        const span = el("span", ` ${arrow} ${minute || ""}`);
+        span.style.cssText = `color:${color};white-space:nowrap;font-weight:600`;
+        line.append(span);
+      };
+      if (isOn(p)) mark("▲", cameOn.get(id(p)), "#7ff0c0");
+      if (isOff(p)) mark("▼", wentOff.get(id(p)), "#ff95aa");
+      return line;
+    };
+
+    const wrap = el("details");
+    wrap.style.cssText = "text-align:left;margin-top:14px";
+    const toggle = el("summary", title);
+    toggle.style.cssText = "cursor:pointer;padding:12px 16px;border-radius:18px;background:rgb(255 255 255 / .12);color:#f7f8fa;font-size:15px;font-weight:600";
+    wrap.append(toggle);
+
+    const grid = el("div");
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px";
+    teams.forEach(t => {
+      const column = el("div");
+      const name = el("h2", t.team?.shortDisplayName || t.team?.displayName || "");
+      name.style.marginTop = "8px";
+      column.append(name);
+      if (t.formation) column.append(el("p", t.formation));
+
+      const addGroup = (heading, players) => {
+        if (!players.length) return;
+        const label = el("h2", heading);
+        label.style.cssText = "margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)";
+        column.append(label, ...players.map(playerLine));
+      };
+
+      // Goalkeeper first
+      const starters = t.roster
+        .filter(p => p.starter)
+        .sort((a, b) => (b.position?.abbreviation === "G") - (a.position?.abbreviation === "G"));
+      column.append(...starters.map(playerLine));
+
+      addGroup("Substituted on", t.roster.filter(isOn).sort((a, b) => order(a) - order(b)));
+      addGroup(upcoming ? "Substitutes" : "Unused substitutes", t.roster.filter(p => !p.starter && !isOn(p)));
+      grid.append(column);
+    });
+    wrap.append(grid);
+    return wrap;
+  }
+
+  const summary = event =>
+    espn(`site/v2/sports/soccer/${event.league?.slug || "all"}/summary?event=${event.id}`);
+
+  // Goals and key incidents for the latest result
+  async function loadIncidents(event) {
+    const box = el("div", null, "note");
+    try {
+      const data = await summary(event);
+
+      const eventSection = (title, events, icon) => {
         const wrap = el("div");
         wrap.style.cssText = "text-align:left;margin-top:14px";
         wrap.append(el("h2", title));
-        return wrap;
-      };
-
-            const eventSection = (title, events, icon) => {
-        const wrap = block(title);
         if (!events.length) wrap.append(el("p", "None"));
         events.forEach(e => {
           const type = e.type?.text || "";
@@ -249,82 +323,6 @@
         return wrap;
       };
 
-           const lineups = () => {
-        // Substitution events list the player coming on first, then the player going off
-        const cameOn = new Map(), wentOff = new Map();
-        (data.keyEvents || [])
-          .filter(e => /substitution/i.test(e.type?.text || ""))
-          .forEach(e => {
-            const [on, off] = (e.participants || []).map(p => String(p.athlete?.id));
-            const minute = e.clock?.displayValue || "";
-            if (on) cameOn.set(on, minute);
-            if (off) wentOff.set(off, minute);
-          });
-
-        const id = p => String(p.athlete?.id);
-        const flag = v => v === true || v?.didSub === true;
-        const isOn = p => !p.starter && (cameOn.has(id(p)) || flag(p.subbedIn));
-        const isOff = p => wentOff.has(id(p)) || flag(p.subbedOut);
-        // Sorts 45'+2' before 46'
-        const order = p => {
-          const [min = 999, extra = 0] = ((cameOn.get(id(p)) || "").match(/\d+/g) || []).map(Number);
-          return min * 100 + extra;
-        };
-
-        const teams = (data.rosters || [])
-          .filter(t => (t.roster || []).some(p => p.starter))
-          .sort((a, b) => (a.homeAway === "home" ? -1 : 1));
-        if (!teams.length) return null;
-
-        const playerLine = p => {
-          const line = el("p", `${p.jersey || ""} ${p.athlete?.displayName || ""}`.trim());
-          line.style.marginTop = "6px";
-          const mark = (arrow, minute, color) => {
-            const span = el("span", ` ${arrow} ${minute || ""}`);
-            span.style.cssText = `color:${color};white-space:nowrap;font-weight:600`;
-            line.append(span);
-          };
-          if (isOn(p)) mark("▲", cameOn.get(id(p)), "#7ff0c0");
-          if (isOff(p)) mark("▼", wentOff.get(id(p)), "#ff95aa");
-          return line;
-        };
-
-        const wrap = el("details");
-        wrap.style.cssText = "text-align:left;margin-top:14px";
-        const toggle = el("summary", "Starting XI and substitutes");
-        toggle.style.cssText = "cursor:pointer;padding:12px 16px;border-radius:18px;background:rgb(255 255 255 / .12);color:#f7f8fa;font-size:15px;font-weight:600";
-        wrap.append(toggle);
-
-        const grid = el("div");
-        grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px";
-        teams.forEach(t => {
-          const column = el("div");
-          const name = el("h2", t.team?.shortDisplayName || t.team?.displayName || "");
-          name.style.marginTop = "8px";
-          column.append(name);
-          if (t.formation) column.append(el("p", t.formation));
-
-          const addGroup = (title, players) => {
-            if (!players.length) return;
-            const heading = el("h2", title);
-            heading.style.cssText = "margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)";
-            column.append(heading, ...players.map(playerLine));
-          };
-
-          // Goalkeeper first
-          const starters = t.roster
-            .filter(p => p.starter)
-            .sort((a, b) => (b.position?.abbreviation === "G") - (a.position?.abbreviation === "G"));
-          column.append(...starters.map(playerLine));
-
-          addGroup("Substituted on", t.roster.filter(isOn).sort((a, b) => order(a) - order(b)));
-          addGroup("Unused substitutes", t.roster.filter(p => !p.starter && !isOn(p)));
-          grid.append(column);
-        });
-        wrap.append(grid);
-        return wrap;
-      };
-
       const events = (data.keyEvents || []).filter(e => !e.shootout);
       const goals = events.filter(e => e.scoringPlay);
       const incidents = events.filter(e => !e.scoringPlay &&
@@ -339,25 +337,53 @@
       } else {
         sections.push(el("p", "No match events available."));
       }
-      const xi = lineups();
+      const xi = lineups(data, "Starting XI and substitutes");
       if (xi) sections.push(xi);
 
       box.replaceChildren(...sections);
     } catch {
       box.textContent = "Couldn’t load match details.";
     }
-   return box;
+    return box;
   }
+
+  // Looks for the next fixture's line-ups from 90 minutes before kick-off
+  let lineupTimer;
+  async function watchLineups(event, visit) {
+    // Stop if you've left this tab or the kick-off time isn't confirmed
+    if (visit !== run || event.timeValid === false) return;
+    clearTimeout(lineupTimer);
+
+    const kickoff = new Date(event.date).getTime();
+    const opens = kickoff - 90 * 60000;
+    const again = ms => { lineupTimer = setTimeout(watchLineups, ms, event, visit); };
+
+    // Too early: wait (capped at the longest delay a timer allows)
+    if (Date.now() < opens) return again(Math.min(opens - Date.now(), 2147483647));
+
+    try {
+      const data = await summary(event);
+      if (visit !== run) return;
+      const panel = lineups(data, "Starting line-ups", true);
+      if (panel) return $("next").append(panel);
+    } catch {}
+
+    // Not out yet, or the request failed: try again in a minute
+    if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
+  }
+
   async function loadMatch(id, played) {
+    const visit = run;
     try {
       const events = await schedule(!played);
       const matches = events
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
-            const match = played ? matches.at(-1) : matches[0];
-            const details = played && match ? await loadIncidents(match) : null;
+      const match = played ? matches.at(-1) : matches[0];
+      const details = played && match ? await loadIncidents(match) : null;
       showMatch(id, match, played);
       if (details) $(id).append(details);
+      if (!played && match) watchLineups(match, visit);
     } catch {
       $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
     }
