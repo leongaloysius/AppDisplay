@@ -95,7 +95,7 @@
 <div id="loader" role="status"><i aria-hidden="true"></i><p>Loading…</p></div>
 
 <nav id="tabs" aria-label="Sections">
-  <a href="#daily-agenda" style="--c:#ffc56b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Daily Agenda</a>
+ <a href="#brief" style="--c:#ffc56b"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Brief</a>
   <a href="#sports" style="--c:#ff8da3"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 16h6"/></svg>Sports</a>
   <a href="#readings" style="--c:#7ff0c0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9.500 4 6 4 3 5v14c3-1 6.500-1 9 1 2.500-2 6-2 9-1V5c-3-1-6.500-1-9 1zM12 6v14"/></svg>Readings</a>
   <a href="#prices" style="--c:#8cc4ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Prices</a>
@@ -126,8 +126,7 @@
 </main>
 
 <script>
-   const screens = { "daily-agenda": "Daily Agenda", sports: "Sports", readings: "Readings", prices: "Prices", investments: "Investments" };
-
+  const screens = { brief: "Brief", sports: "Sports", readings: "Readings", prices: "Prices", investments: "Investments" };
   const list = document.getElementById("list");
   const status = document.getElementById("status");
   const $ = id => document.getElementById(id);
@@ -868,11 +867,11 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
   });
   function show() {
    document.querySelector("main").scrollTop = 0;
-    if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#daily-agenda");
+    if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#brief");
     const name = screens[location.hash.slice(1)];
     $("title").textContent = name;
     document.title = name;
-    const agenda = location.hash === "#daily-agenda";
+    const agenda = location.hash === "#brief";
     $("today").hidden = $("heading").hidden = !agenda;
     if (agenda) {
             const now = new Date();
@@ -883,7 +882,7 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
       a.hash === location.hash ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     list.replaceChildren();
     say("");
-    if (agenda) loadHeadlines("/api/sg-news", "#daily-agenda", "Loading headlines…", "No headlines found.");
+    if (agenda) loadHeadlines("/api/sg-news", "#brief", "Loading headlines…", "No headlines found.");
     run++;
     clearTimeout(timer);
     clearTimeout(massTimer);
