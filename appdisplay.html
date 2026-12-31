@@ -296,8 +296,86 @@
   const summary = event =>
     espn(`site/v2/sports/soccer/${event.league?.slug || "all"}/summary?event=${event.id}`);
 
+  const scoreOf = c => Number(c.score?.displayValue ?? c.score?.value ?? c.score);
+
+  // How many matches in a row the team has won, lost or drawn, up to this one
+  async function streak(teamId, event) {
+    const get = league => espn(`site/v2/sports/soccer/${league}/teams/${teamId}/schedule`);
+    let data, leagueOnly = false;
+    try { data = await get("all"); } catch {}
+    if (!data?.events?.length) {
+      data = await get("eng.1");
+      leagueOnly = true;
+    }
+    const results = data.events
+      .filter(e => e.competitions[0].status?.type?.completed && new Date(e.date) <= new Date(event.date))
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .map(e => {
+        const teams = e.competitions[0].competitors;
+        const us = teams.find(c => String(c.team.id) === teamId);
+        const them = teams.find(c => c !== us);
+        const diff = scoreOf(us) - scoreOf(them);
+        return diff > 0 ? "win" : diff < 0 ? "defeat" : "draw";
+      });
+    let count = 0;
+    while (count < results.length && results[count] === results[0]) count++;
+    return { count, result: results[0], leagueOnly };
+  }
+
+  // A short recap of the finished match
+  async function matchRecap(event, data) {
+    const teams = event.competitions[0].competitors;
+    const us = teams.find(c => String(c.team.id) === ARSENAL);
+    const them = teams.find(c => c !== us);
+    const name = c => c.team.shortDisplayName || c.team.displayName;
+    const mine = scoreOf(us), theirs = scoreOf(them);
+    const winner = mine > theirs ? us : theirs > mine ? them : null;
+    const high = Math.max(mine, theirs), low = Math.min(mine, theirs);
+
+    const title = winner
+      ? `${name(winner === us ? them : us)} suffer ${low}–${high} defeat`
+      : `Arsenal and ${name(them)} draw ${mine}–${theirs}`;
+    const points = [];
+
+    // The winning goal is the one that took the winners past the losers’ final total
+    if (winner) {
+      const goals = (data.keyEvents || []).filter(e =>
+        e.scoringPlay && !e.shootout && String(e.team?.id) === String(winner.team.id));
+      const goal = goals.length === high && goals[low];
+      const scorer = goal && goal.participants?.[0]?.athlete?.displayName;
+      if (scorer && !/own goal/i.test(goal.type?.text || "")) {
+        points.push(`${scorer} scores the winner for ${name(winner)} (${goal.clock?.displayValue || ""})`);
+      }
+    }
+
+    const stat = (c, key) => data.boxscore?.teams
+      ?.find(t => String(t.team?.id) === String(c.team.id))
+      ?.statistics?.find(x => x.name === key)?.displayValue;
+    const shots = stat(us, "shotsOnTarget");
+    if (shots != null) points.push(`Arsenal with ${shots} shot${shots === "1" ? "" : "s"} on target`);
+    const possession = stat(us, "possessionPct");
+    if (possession != null) points.push(`Arsenal had ${parseFloat(possession)}% possession`);
+
+    try {
+      const team = winner === us ? them : winner ? winner : us;
+      const run = await streak(String(team.team.id), event);
+      if (run.count > 1) {
+        const word = { win: "wins", defeat: "defeats", draw: "draws" }[run.result];
+        points.push(`${run.count} straight ${run.leagueOnly ? "league " : ""}${word} for ${name(team)}`);
+      }
+    } catch {}
+
+    const card = el("div");
+    card.style.cssText = "text-align:left;margin-top:14px;padding:14px 16px;border-radius:18px;background:rgb(255 255 255 / .12);color:#f7f8fa";
+    const items = el("ul");
+    items.style.cssText = "list-style:disc;padding-left:18px;margin-top:8px;gap:4px";
+    items.append(...points.map(p => el("li", p)));
+    card.append(el("h2", title), items);
+    return card;
+  }
+
   // Goals and key incidents for the latest result
-  async function loadIncidents(event) {
+  async function loadIncidents(event, finished) {
     const box = el("div", null, "note");
     try {
       const data = await summary(event);
@@ -342,6 +420,11 @@
       }
       const xi = lineups(data, "Starting XI and substitutes");
       if (xi) sections.push(xi);
+
+      if (finished) {
+        // A problem with the recap must not hide the goals
+        try { sections.unshift(await matchRecap(event, data)); } catch {}
+      }
 
       box.replaceChildren(...sections);
     } catch {
@@ -398,7 +481,7 @@
         watchLineups(match, visit);
         return watchLive(match, visit);
       }
-      const details = await loadIncidents(match);
+      const details = await loadIncidents(match, true);
       if (visit !== run) return;
       $(id).append(details);
       // Only keep it once the match events have actually arrived
