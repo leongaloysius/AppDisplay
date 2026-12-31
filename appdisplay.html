@@ -374,25 +374,28 @@
     if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
   }
 
-     async function loadMatch(id, played) {
-    const visit = run;
-    try {
-      const events = await schedule(!played);
-      const matches = events
-        .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
-        .sort((a, b) => new Date(a.date) - new Date(b.date));
-      const match = played ? matches.at(-1) : matches[0];
-      showMatch(id, match, played);
-      if (!match) return;
-      if (!played) return watchLineups(match, visit);
-      const details = await loadIncidents(match);
-      if (visit === run) $(id).append(details);
-    } catch {
-      $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
-    }
+    async function loadMatch(id, played, ready, after) {   // changed
+  const visit = run;
+  try {
+    const events = await schedule(!played);
+    const matches = events
+      .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+    const match = played ? matches.at(-1) : matches[0];
+    await after;       // new: next fixture waits for last result
+    showMatch(id, match, played);
+    ready?.();         // new: score is up, release the others
+    if (!match) return;
+    if (!played) return watchLineups(match, visit);
+    const details = await loadIncidents(match);
+    if (visit === run) $(id).append(details);
+  } catch {
+    $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
+    ready?.();         // new: don't leave the others stuck if this fails
   }
+}
 
-  async function loadTable() {
+  async function loadTable(after) {
     try {
       const data = await espn("v2/sports/soccer/eng.1/standings");
       const stat = (e, name) => e.stats.find(s => s.name === name);
@@ -414,18 +417,21 @@
           stat(e, "pointDifferential").displayValue, stat(e, "points").displayValue], "td");
         if (e.team.id === ARSENAL) tr.className = "us";
       });
-      $("table").replaceChildren(table);
+     await after;
+$("table").replaceChildren(table);
     } catch {
       $("table").textContent = "Couldn’t load the table. Switch tabs and try again.";
     }
   }
 
   function loadFootball() {
-    $("football").hidden = false;
-    loadMatch("last", true);
-    loadMatch("next", false);
-    loadTable();
-  }
+  $("football").hidden = false;
+  let ready;
+  const lastShown = new Promise(done => ready = done);
+  loadMatch("last", true, ready);
+  loadMatch("next", false, null, lastShown);
+  loadTable(lastShown);
+}
   // Prices, from Coinbase's public market data. Gold uses PAX Gold, a token backed by physical gold.
   const API = "https://api.exchange.coinbase.com/products/";
   const usd = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
