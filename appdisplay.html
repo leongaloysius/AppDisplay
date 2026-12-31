@@ -332,6 +332,7 @@
 
       const sections = [];
       if (data.keyEvents?.length) {
+        box.dataset.complete = "1";
         sections.push(eventSection("Goals", goals, () => "⚽"));
         if (incidents.length) {
           sections.push(eventSection("Key incidents", incidents, type => /red card/i.test(type) ? "🟥" : "⚠️"));
@@ -365,7 +366,8 @@
 
     try {
       const data = await summary(event);
-      if (visit !== run) return;
+      // Once live, the match details already include the line-ups
+      if (visit !== run || $("next").querySelector(".live")) return;
       const panel = lineups(data, "Starting line-ups", true);
       if (panel) return $("next").append(panel);
     } catch {}
@@ -374,26 +376,77 @@
     if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
   }
 
-    async function loadMatch(id, played, ready, after) {   // changed
-  const visit = run;
-  try {
-    const events = await schedule(!played);
-    const matches = events
-      .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
-      .sort((a, b) => new Date(a.date) - new Date(b.date));
-    const match = played ? matches.at(-1) : matches[0];
-    await after;       // new: next fixture waits for last result
-    showMatch(id, match, played);
-    ready?.();         // new: score is up, release the others
-    if (!match) return;
-    if (!played) return watchLineups(match, visit);
-    const details = await loadIncidents(match);
-    if (visit === run) $(id).append(details);
-  } catch {
-    $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
-    ready?.();         // new: don't leave the others stuck if this fails
+  // The finished game already on screen, with its goals
+  let savedLastId = null;
+
+  async function loadMatch(id, played, ready, after) {
+    const visit = run;
+    try {
+      const events = await schedule(!played);
+      const matches = events
+        .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+      const match = played ? matches.at(-1) : matches[0];
+      await after; // next fixture waits for last result
+      // Still the same finished game: leave it exactly as it is
+      if (played && match && match.id === savedLastId) return ready?.();
+      if (played) savedLastId = null;
+      showMatch(id, match, played);
+      ready?.(); // score is up, release the others
+      if (!match) return;
+      if (!played) {
+        watchLineups(match, visit);
+        return watchLive(match, visit);
+      }
+      const details = await loadIncidents(match);
+      if (visit !== run) return;
+      $(id).append(details);
+      // Only keep it once the match events have actually arrived
+      if (details.dataset.complete) savedLastId = match.id;
+    } catch {
+      if (!(played && savedLastId)) $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
+      ready?.(); // don't leave the others stuck if this fails
+    }
   }
-}
+
+  // While a game is being played, refresh its score and goals every minute
+  let liveTimer;
+  async function watchLive(event, visit) {
+    if (visit !== run || event.timeValid === false) return;
+    clearTimeout(liveTimer);
+    const kickoff = new Date(event.date).getTime();
+    const again = ms => { liveTimer = setTimeout(watchLive, ms, event, visit); };
+    if (Date.now() < kickoff) return again(Math.min(kickoff - Date.now(), 2147483647));
+
+    try {
+      const game = (await summary(event)).header.competitions[0];
+      const state = game.status.type.state; // "pre", "in" or "post"
+      if (visit !== run) return;
+
+      // Full time: reload so it moves up to Last result
+      if (game.status.type.completed) {
+        liveTimer = setTimeout(() => { if (visit === run) loadFootball(); }, 60000);
+        return;
+      }
+      if (state === "in") {
+        clearTimeout(lineupTimer);
+        const details = await loadIncidents(event);
+        if (visit !== run) return;
+        const goals = side => game.competitors.find(c => c.homeAway === side)?.score ?? "0";
+        const score = $("next").querySelector(".score");
+        if (score) score.textContent = `${goals("home")} – ${goals("away")}`;
+        // Keep the line-up dropdown open if you had opened it
+        const open = $("next").querySelector("details")?.open;
+        $("next").querySelectorAll(":scope > details, :scope > .live").forEach(n => n.remove());
+        details.classList.add("live");
+        const dropdown = details.querySelector("details");
+        if (dropdown && open) dropdown.open = true;
+        $("next").append(details);
+      }
+    } catch {}
+
+    if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
+  }
 
   async function loadTable(after) {
     try {
