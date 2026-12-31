@@ -374,8 +374,7 @@
     if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
   }
 
-   // Fetches a match, then returns a function that draws it
-  async function loadMatch(id, played) {
+     async function loadMatch(id, played) {
     const visit = run;
     try {
       const events = await schedule(!played);
@@ -383,18 +382,13 @@
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
       const match = played ? matches.at(-1) : matches[0];
-
-      return () => {
-        showMatch(id, match, played);
-        if (!match) return;
-        if (!played) return watchLineups(match, visit);
-        // Goals and line-ups follow when ready
-        loadIncidents(match).then(details => {
-          if (visit === run) $(id).append(details);
-        });
-      };
+      showMatch(id, match, played);
+      if (!match) return;
+      if (!played) return watchLineups(match, visit);
+      const details = await loadIncidents(match);
+      if (visit === run) $(id).append(details);
     } catch {
-      return () => { $(id).textContent = "Couldn’t load this match. Switch tabs and try again."; };
+      $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
     }
   }
 
@@ -420,23 +414,18 @@
           stat(e, "pointDifferential").displayValue, stat(e, "points").displayValue], "td");
         if (e.team.id === ARSENAL) tr.className = "us";
       });
-          return () => $("table").replaceChildren(table);
-          return () => { $("table").textContent = "Couldn’t load the table. Switch tabs and try again."; };
+      $("table").replaceChildren(table);
+    } catch {
       $("table").textContent = "Couldn’t load the table. Switch tabs and try again.";
     }
   }
 
-    async function loadFootball() {
+  function loadFootball() {
     $("football").hidden = false;
-    const visit = run;
-    const draw = await Promise.all([
-      loadMatch("last", true),
-      loadMatch("next", false),
-      loadTable()
-    ]);
-    if (visit === run) draw.forEach(render => render());
+    loadMatch("last", true);
+    loadMatch("next", false);
+    loadTable();
   }
-
   // Prices, from Coinbase's public market data. Gold uses PAX Gold, a token backed by physical gold.
   const API = "https://api.exchange.coinbase.com/products/";
   const usd = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
