@@ -216,8 +216,7 @@
   }
    // Goals, key incidents and line-ups, from ESPN's match summary
   async function loadIncidents(event) {
-    const box = el("div", "Loading match events…", "note");
-    $("last").append(box);
+       const box = el("div", null, "note");
     try {
       const league = event.league?.slug || "all";
       const data = await espn(`site/v2/sports/soccer/${league}/summary?event=${event.id}`);
@@ -347,6 +346,7 @@
     } catch {
       box.textContent = "Couldn’t load match details.";
     }
+   return box;
   }
   async function loadMatch(id, played) {
     try {
@@ -355,8 +355,9 @@
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
             const match = played ? matches.at(-1) : matches[0];
+            const details = played && match ? await loadIncidents(match) : null;
       showMatch(id, match, played);
-      if (played && match) loadIncidents(match);
+      if (details) $(id).append(details);
     } catch {
       $(id).textContent = "Couldn’t load this match. Switch tabs and try again.";
     }
