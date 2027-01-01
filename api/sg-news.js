@@ -16,7 +16,7 @@ export default async function handler(req, res) {
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
       .map(([, item]) => {
         const tag = name => decode(item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] || "");
-        return { title: tag("title"), link: tag("link"), date: new Date(tag("pubDate") || 0).toISOString(), source: "CNA" };
+        return { title: tag("title"), link: tag("link"), date: new Date(tag("pubDate") || 0).toISOString(), source: "CNA", description: tag("description") };
       })
       .filter(i => i.title && i.link.startsWith("https://"))
       .sort((a, b) => b.date.localeCompare(a.date))
