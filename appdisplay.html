@@ -168,32 +168,43 @@ const screens = { brief: "Brief", sports: "Sports", readings: "Readings", prices
     status.hidden = !text;
   }
 
-  async function loadHeadlines(url, hash, loading, empty) {
-    say(loading);
-    try {
+    async function loadHeadlines() {
+    say("Loading headlines…");
+    const get = async url => {
       const r = await fetch(url);
       if (!r.ok) throw new Error();
-      const items = await r.json();
-      if (location.hash !== hash) return;
-      list.replaceChildren(...items.map(item => {
-        const li = document.createElement("li");
-        const a = document.createElement("a");
-        const meta = document.createElement("small");
-        a.href = item.link;
-        a.target = "_blank";
-        a.rel = "noopener";
-        const when = new Date(item.date).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-        meta.textContent = `${item.source}, ${when}`;
-        a.append(item.title, meta);
-        li.append(a);
-        return li;
-      }));
-      say(items.length ? "" : empty);
-    } catch {
-      if (location.hash === hash) say("Couldn’t load the news. Switch tabs and try again.");
-    }
-  }
+      return r.json();
+    };
+    const [sg, world] = await Promise.allSettled([get("/api/sg-news"), get("/api/world-news")]);
+    if (location.hash !== "#brief") return;
 
+    const card = item => {
+      const li = el("li");
+      const a = el("a");
+      a.href = item.link;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const when = new Date(item.date).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+      a.append(item.title, el("small", `${item.source}, ${when}`));
+      li.append(a);
+      return li;
+    };
+    const rows = (result, empty) => {
+      if (result.status === "rejected") return [el("li", "Couldn’t load the news. Switch tabs and try again.", "note")];
+      return result.value.length ? result.value.map(card) : [el("li", empty, "note")];
+    };
+
+    const heading = el("li");
+    heading.style.cssText = "text-align:center;margin-top:14px";
+    heading.append(el("h2", "Top international headlines"));
+
+    list.replaceChildren(
+      ...rows(sg, "No headlines found."),
+      heading,
+      ...rows(world, "No international headlines yet today.")
+    );
+    say("");
+  }
   // Fixtures and table, from ESPN's public (unofficial, keyless) feed
   const ESPN = "https://site.api.espn.com/apis/";
   const ARSENAL = "359";
@@ -905,20 +916,18 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
     const name = screens[location.hash.slice(1)];
     $("title").textContent = name;
     document.title = name;
-    const brief = location.hash === "#brief";
-const intl = location.hash === "#international";
-$("today").hidden = !brief;
-$("heading").hidden = !(brief || intl);
-if (brief) $("title").textContent = "Welcome Back";
-if (brief || intl) {
-  $("today").textContent = new Date().toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("heading").textContent = brief ? "Top Singapore headlines" : "Top international headlines";
-}
+        const brief = location.hash === "#brief";
+    $("today").hidden = $("heading").hidden = !brief;
+    if (brief) {
+      $("title").textContent = "Welcome Back";
+      $("today").textContent = new Date().toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      $("heading").textContent = "Top Singapore headlines";
+    }
     document.querySelectorAll("#tabs a").forEach(a =>
       a.hash === location.hash ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     list.replaceChildren();
     say("");
-      if (brief) loadHeadlines("/api/sg-news", "#brief", "Loading headlines…", "No headlines found.");
+    if (brief) loadHeadlines();
 if (intl) loadHeadlines("/api/world-news", "#international", "Loading headlines…", "No international headlines yet today.");
         run++;
     clearTimeout(timer);
