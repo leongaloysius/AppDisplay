@@ -99,15 +99,14 @@
 @media (prefers-reduced-motion: reduce) {
   .matchday::before, .matchday::after { animation: none; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .matchday::before {
-    animation: ring-spin 3s linear infinite,
-      ring-pulse 1.2s ease-in-out infinite alternate;
-  }
-}
-@keyframes ring-pulse {
-  from { opacity: .45; filter: blur(7px); transform: scale(1); }
-  to   { opacity: 1; filter: blur(14px); transform: scale(1.08); }
+.matchday::before {
+  inset: -4px;
+  background: conic-gradient(from var(--ring),
+    transparent 0deg, #ff5f6d 50deg, #ffc56b 90deg, transparent 140deg,
+    transparent 180deg, #7ff0c0 230deg, #8cc4ff 270deg, #c3a6ff 300deg,
+    transparent 340deg);
+  filter: blur(9px);
+  opacity: 1;
 }
     background: rgb(255 255 255 / .12); border: 1px solid var(--edge);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .28);
