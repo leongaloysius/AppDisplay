@@ -68,6 +68,10 @@
   .match img { display: block; width: 48px; height: 48px; object-fit: contain; margin: 0 auto 6px; }
   .score { font-size: 26px; font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 18px; background: rgb(255 255 255 / .12); white-space: nowrap; }
   .note { color: var(--soft); font-size: 13px; text-align: center; }
+  .matchday { width: max-content; margin: 0 auto 12px; padding: 6px 16px; border-radius: 999px;
+    background: rgb(255 255 255 / .12); border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28);
+    color: #f7f8fa; font-size: 13px; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 3px; text-align: right; }
   th { color: var(--soft); font-weight: 400; }
@@ -245,7 +249,9 @@
     let when = new Date(event.date).toLocaleString("en-SG", options);
     if (!played && event.timeValid === false) when += ", time to be confirmed";
     const info = [event.league?.name, when].filter(Boolean).join(", ");
+        const matchDay = !played && new Date(event.date).toDateString() === new Date().toDateString();
     $(id).replaceChildren(match, el("p", info, "note"));
+    if (matchDay) $(id).prepend(el("p", "Match Day", "matchday"));
   }
    // Line-up dropdown, shared by the latest result and the next fixture
   function lineups(data, title, upcoming) {
