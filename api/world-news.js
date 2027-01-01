@@ -1,10 +1,8 @@
 // GET /api/world-news : up to 5 headlines published today (Singapore time), newest first
-const feed = q =>
-  `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:1d")}&hl=en-SG&gl=SG&ceid=SG:en`;
-
 const FEEDS = [
-  feed('"United States" OR Washington OR "White House"'),
-  feed("ASEAN OR Indonesia OR Malaysia OR Thailand OR Vietnam OR Philippines OR Myanmar OR Cambodia OR Laos OR Brunei OR Timor-Leste")
+  { source: "BBC", url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml" },
+  { source: "CNA", url: "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511",
+    match: /\b(ASEAN|Indonesia|Malaysia|Thai|Vietnam|Philippine|Filipino|Myanmar|Cambodia|Lao|Brunei|Timor)/i }
 ];
 
 const decode = s => s
@@ -18,7 +16,7 @@ const decode = s => s
 const day = d => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
 const newest = (a, b) => new Date(b.date) - new Date(a.date);
 
-async function read(url) {
+async function read({ url, source, match }) {
   const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`Feed returned ${r.status}`);
   const xml = await r.text();
@@ -26,12 +24,10 @@ async function read(url) {
 
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => {
     const tag = name => decode(item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] || "");
-    const source = tag("source");
-    let title = tag("title");
-    if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3));
-    return { title, source, link: tag("link"), date: tag("pubDate") };
+    return { title: tag("title"), source, link: tag("link"), date: tag("pubDate"), description: tag("description") };
   })
-    .filter(i => i.title && i.link && !isNaN(Date.parse(i.date)) && day(i.date) === today)
+    .filter(i => i.title && i.link.startsWith("https://") && day(i.date || 0) === today)
+    .filter(i => !match || match.test(`${i.title} ${i.description}`))
     .sort(newest);
 }
 
