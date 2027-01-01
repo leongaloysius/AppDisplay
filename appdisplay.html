@@ -907,7 +907,8 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
     document.title = name;
     const brief = location.hash === "#brief";
 const intl = location.hash === "#international";
-$("today").hidden = $("heading").hidden = !(brief || intl);
+$("today").hidden = !brief;
+$("heading").hidden = !(brief || intl);
 if (brief) $("title").textContent = "Welcome Back";
 if (brief || intl) {
   $("today").textContent = new Date().toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
