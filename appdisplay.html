@@ -100,13 +100,19 @@
   .matchday::before, .matchday::after { animation: none; }
 }
 .matchday::before {
-  inset: -4px;
-  background: conic-gradient(from var(--ring),
-    transparent 0deg, #ff5f6d 50deg, #ffc56b 90deg, transparent 140deg,
-    transparent 180deg, #7ff0c0 230deg, #8cc4ff 270deg, #c3a6ff 300deg,
-    transparent 340deg);
-  filter: blur(9px);
+  background: none;
+  filter: none;
   opacity: 1;
+  box-shadow: 0 -5px 14px 1px #ff5f6d, 0 5px 14px 1px #8cc4ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .matchday::before { animation: glow-orbit 3s linear infinite; }
+}
+@keyframes glow-orbit {
+  0%, 100% { box-shadow: 0 -5px 14px 1px #ff5f6d, 0 5px 14px 1px #8cc4ff; }
+  25% { box-shadow: 6px 0 14px 1px #ffc56b, -6px 0 14px 1px #c3a6ff; }
+  50% { box-shadow: 0 5px 14px 1px #7ff0c0, 0 -5px 14px 1px #ff5f6d; }
+  75% { box-shadow: -6px 0 14px 1px #8cc4ff, 6px 0 14px 1px #ffc56b; }
 }
     background: rgb(255 255 255 / .12); border: 1px solid var(--edge);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .28);
