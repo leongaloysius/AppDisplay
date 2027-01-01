@@ -99,6 +99,16 @@
 @media (prefers-reduced-motion: reduce) {
   .matchday::before, .matchday::after { animation: none; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .matchday::before {
+    animation: ring-spin 3s linear infinite,
+      ring-pulse 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes ring-pulse {
+  from { opacity: .45; filter: blur(7px); transform: scale(1); }
+  to   { opacity: 1; filter: blur(14px); transform: scale(1.08); }
+}
     background: rgb(255 255 255 / .12); border: 1px solid var(--edge);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .28);
     color: #f7f8fa; font-size: 13px; font-weight: 600; }
