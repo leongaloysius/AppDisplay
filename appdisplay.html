@@ -1067,35 +1067,3 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
 </script>
 </body>
 </html>
-
-can you update my code, so that instead of a spinning loading wheel, it is a alternating pulsating 4 dot line, when it goes from 1 dot to the next
-
-Here's the change, in two find-and-replace steps. The dots light up and swell one after another, left to right, then loop.
-
-1. In your HTML, replace the loader line:
-
-html
-<div id="loader" role="status"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i><p>Loading…</p></div>
-
-2. In your CSS, replace everything from #loader i { through the @keyframes spin line with:
-
-css
-  #loader i { display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; }
-  #loader b { width: 12px; height: 12px; border-radius: 50%; background: #fff; animation: pulse 1.2s ease-in-out infinite both; }
-  #loader b:nth-child(1) { animation-delay: -1.2s; }
-  #loader b:nth-child(2) { animation-delay: -.9s; }
-  #loader b:nth-child(3) { animation-delay: -.6s; }
-  #loader b:nth-child(4) { animation-delay: -.3s; }
-  @keyframes pulse {
-    0%, 40%, 100% { transform: scale(.7); opacity: .3; }
-    20% { transform: scale(1.35); opacity: 1; }
-  }
-  /* When loading finishes, the dots give way to the ring that opens into the app */
-  #loader.done i { width: 46px; border-radius: 50%; border: 3px solid rgb(255 255 255 / .35); }
-  #loader.done b { display: none; }
-
-Keep your existing #loader.done i { animation: push ... } rule further down. It still drives the zoom-through into the app, now starting from a ring that appears as the dots disappear.
-
-To adjust the speed, change 1.2s, and set the four delays to quarters of the new duration. For example, at 1.6s they would be -1.6s, -1.2s, -.8s and -.4s.
-
-
