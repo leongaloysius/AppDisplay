@@ -128,6 +128,15 @@
 #preview::backdrop { background: rgb(0 0 0 / .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #preview a { display: grid; gap: 14px; padding: 22px; line-height: 1.6; }
 #preview h2 { font-size: 17px; line-height: 1.4; }
+      #preview[open] { animation: blur-in .25s ease-out; }
+#preview[open]::backdrop { animation: fade-in .25s ease-out; }
+#preview.closing { animation: blur-out .2s ease-in forwards; }
+#preview.closing::backdrop { animation: fade-out .2s ease-in forwards; }
+@keyframes blur-in { from { opacity: 0; filter: blur(16px); transform: scale(.96); } }
+@keyframes blur-out { to { opacity: 0; filter: blur(16px); transform: scale(.96); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #preview, #preview::backdrop { animation: none !important; } }
 body:has(#preview[open]) main { overflow: hidden; }
 </style>
 </head>
@@ -215,7 +224,11 @@ const screens = { brief: "Brief", sports: "Sports", readings: "Readings", prices
     say("");
   }
       const preview = $("preview");
+let closeTimer;
+
 function showPreview(item, when) {
+  clearTimeout(closeTimer);
+  preview.classList.remove("closing");
   const link = preview.querySelector("a");
   link.href = item.link;
   link.replaceChildren(
@@ -227,12 +240,26 @@ function showPreview(item, when) {
   preview.showModal();
   preview.scrollTop = 0;
 }
-// A click on the dialog itself means the backdrop, outside the card
+
+// Play the blur-out first, then close
+function closePreview() {
+  if (!preview.open || preview.classList.contains("closing")) return;
+  preview.classList.add("closing");
+  closeTimer = setTimeout(() => {
+    preview.close();
+    preview.classList.remove("closing");
+  }, 200);
+}
+
 preview.addEventListener("click", e => {
-  if (e.target === preview) preview.close();
+  if (e.target === preview) closePreview();
 });
-preview.querySelector("a").addEventListener("click", () => setTimeout(() => preview.close()));
-window.addEventListener("hashchange", () => preview.close());
+preview.addEventListener("cancel", e => {
+  e.preventDefault(); // Esc key
+  closePreview();
+});
+preview.querySelector("a").addEventListener("click", closePreview);
+window.addEventListener("hashchange", closePreview);
   // Fixtures and table, from ESPN's public (unofficial, keyless) feed
   const ESPN = "https://site.api.espn.com/apis/";
   const ARSENAL = "359";
