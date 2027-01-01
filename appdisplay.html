@@ -124,6 +124,11 @@
   @keyframes slide-out { to { transform: translateX(calc(var(--dir) * -100%)); } }
   @keyframes slide-in { from { transform: translateX(calc(var(--dir) * 100%)); } }
 #tabs a { font-size: clamp(8.5px, 2.4vw, 11px); letter-spacing: -.02em; }
+#preview { margin: auto; padding: 0; width: calc(100% - 40px); max-width: 400px; max-height: 80dvh; overflow-y: auto; border: 1px solid var(--edge); border-radius: 28px; background: #2b313c; color: #f7f8fa; box-shadow: var(--shine); }
+#preview::backdrop { background: rgb(0 0 0 / .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#preview a { display: grid; gap: 14px; padding: 22px; line-height: 1.6; }
+#preview h2 { font-size: 17px; line-height: 1.4; }
+body:has(#preview[open]) main { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -136,7 +141,7 @@
   <a href="#prices" style="--c:#8cc4ff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Prices</a>
  <a href="#international" style="--c:#c3a6ff"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>International</a>
 </nav>
-
+<dialog id="preview" aria-label="Article summary"><a target="_blank" rel="noopener"></a></dialog>
 <main>
   <h1 id="title"></h1>
   <p id="today" class="muted" hidden></p>
@@ -186,6 +191,10 @@ const screens = { brief: "Brief", sports: "Sports", readings: "Readings", prices
       a.rel = "noopener";
       const when = new Date(item.date).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
       a.append(item.title, el("small", `${item.source}, ${when}`));
+          a.addEventListener("click", e => {
+  e.preventDefault();
+  showPreview(item, when);
+});
       li.append(a);
       return li;
     };
@@ -205,6 +214,25 @@ const screens = { brief: "Brief", sports: "Sports", readings: "Readings", prices
     );
     say("");
   }
+      const preview = $("preview");
+function showPreview(item, when) {
+  const link = preview.querySelector("a");
+  link.href = item.link;
+  link.replaceChildren(
+    el("h2", item.title),
+    el("small", `${item.source}, ${when}`),
+    el("p", plain(item.description || item.summary) || "No summary available for this article."),
+    el("small", "Tap here to read the full article")
+  );
+  preview.showModal();
+  preview.scrollTop = 0;
+}
+// A click on the dialog itself means the backdrop, outside the card
+preview.addEventListener("click", e => {
+  if (e.target === preview) preview.close();
+});
+preview.querySelector("a").addEventListener("click", () => setTimeout(() => preview.close()));
+window.addEventListener("hashchange", () => preview.close());
   // Fixtures and table, from ESPN's public (unofficial, keyless) feed
   const ESPN = "https://site.api.espn.com/apis/";
   const ARSENAL = "359";
