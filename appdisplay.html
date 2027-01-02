@@ -712,7 +712,20 @@ async function watchLive(event, visit) {
 }
 
   // ESPN's table, plus any of today's results it hasn't counted yet
-  async function liveStandings() {
+    // Coloured dot, score and minute beside a team that's playing
+  function addLive(tr, e) {
+    if (!e.now) return;
+    const { mine, theirs, minute } = e.now;
+    const tag = el("span");
+    tag.style.cssText = "white-space:nowrap;margin-left:6px;font-size:11px;font-weight:600";
+    const dot = el("span", "● ");
+    dot.style.color = mine > theirs ? "#4ade80" : mine < theirs ? "#ff4d5e" : "#ffa63d";
+    tag.append(dot, `${mine}–${theirs} ${minute}`);
+    const cell = tr.children[1];
+    cell.style.whiteSpace = "normal"; // lets the score drop a line on narrow phones
+    cell.append(tag);
+  }
+      async function liveStandings() {
     const [data, board] = await Promise.all([
       espn("v2/sports/soccer/eng.1/standings"),
       espn("site/v2/sports/soccer/eng.1/scoreboard").catch(() => ({ events: [] }))
@@ -738,6 +751,14 @@ async function watchLive(event, visit) {
       game.competitors.forEach(us => jobs.push((async () => {
         const entry = entries.find(e => e.team.id === us.team.id);
         if (!entry) return;
+                    if (state === "in") {
+          const other = game.competitors.find(c => c !== us);
+          entry.now = {
+            mine: scoreOf(us),
+            theirs: scoreOf(other),
+            minute: /HALFTIME/i.test(game.status.type.name) ? "HT" : game.status.displayClock || ""
+          };
+        }
         // Finished league games for this team, not counting this one
         const results = await espn(`site/v2/sports/soccer/eng.1/teams/${us.team.id}/schedule`);
         const before = results.events.filter(e =>
@@ -753,7 +774,6 @@ async function watchLive(event, visit) {
         add(entry, "pointsFor", mine);
         add(entry, "pointsAgainst", theirs);
         add(entry, "pointDifferential", mine - theirs);
-        if (state === "in") entry.team.shortDisplayName += " 🔴";
       })().catch(() => {})));
     });
     await Promise.all(jobs);
@@ -796,6 +816,7 @@ async function watchLive(event, visit) {
         const tr = row([stat(e, "rank").value, e.team.shortDisplayName, stat(e, "gamesPlayed").displayValue,
           stat(e, "pointDifferential").displayValue, stat(e, "points").displayValue], "td");
         if (e.team.id === ARSENAL) tr.className = "us";
+       addLive(tr, e);
       });
       await after;
       // No slide-in animation on refreshes
@@ -1335,6 +1356,7 @@ body:has(#standings[open]) main { overflow: hidden; }
         const tr = row([stat(e, "rank").value, e.team.shortDisplayName,
           ...columns.map(c => stat(e, c[1])?.displayValue ?? "–")], "td");
         if (e.team.id === ARSENAL) tr.className = "us";
+              addLive(tr, e);
       });
     return table;
   }
