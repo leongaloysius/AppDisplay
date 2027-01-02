@@ -711,12 +711,76 @@ async function watchLive(event, visit) {
   if (visit === run && Date.now() < kickoff + 3 * 3600000) again(15000);
 }
 
+  // ESPN's table, plus any of today's results it hasn't counted yet
+  async function liveStandings() {
+    const [data, board] = await Promise.all([
+      espn("v2/sports/soccer/eng.1/standings"),
+      espn("site/v2/sports/soccer/eng.1/scoreboard").catch(() => ({ events: [] }))
+    ]);
+    const entries = data.children[0].standings.entries;
+    const stat = (e, name) => e.stats.find(s => s.name === name);
+    const value = (e, name) => Number(stat(e, name)?.value || 0);
+    const add = (e, name, n) => {
+      const s = stat(e, name);
+      if (!s) return;
+      s.value = Number(s.value) + n;
+      s.displayValue = (name === "pointDifferential" && s.value > 0 ? "+" : "") + s.value;
+    };
+
+    let live = false;
+    const jobs = [];
+    (board.events || []).forEach(event => {
+      const game = event.competitions[0];
+      const { state, completed } = game.status.type;
+      if (state === "in") live = true;
+      else if (!completed) return; // not started or postponed
+
+      game.competitors.forEach(us => jobs.push((async () => {
+        const entry = entries.find(e => e.team.id === us.team.id);
+        if (!entry) return;
+        // Finished league games for this team, not counting this one
+        const results = await espn(`site/v2/sports/soccer/eng.1/teams/${us.team.id}/schedule`);
+        const before = results.events.filter(e =>
+          e.id !== event.id && e.competitions[0].status?.type?.completed).length;
+        // If ESPN has already counted this game, don't count it twice
+        if (value(entry, "gamesPlayed") !== before) return;
+
+        const them = game.competitors.find(c => c !== us);
+        const mine = scoreOf(us), theirs = scoreOf(them);
+        add(entry, "gamesPlayed", 1);
+        add(entry, mine > theirs ? "wins" : mine < theirs ? "losses" : "ties", 1);
+        add(entry, "points", mine > theirs ? 3 : mine === theirs ? 1 : 0);
+        add(entry, "pointsFor", mine);
+        add(entry, "pointsAgainst", theirs);
+        add(entry, "pointDifferential", mine - theirs);
+        if (state === "in") entry.team.shortDisplayName += " 🔴";
+      })().catch(() => {})));
+    });
+    await Promise.all(jobs);
+
+    // Re-rank: points, goal difference, goals scored, then name
+    entries.sort((a, b) =>
+      value(b, "points") - value(a, "points") ||
+      value(b, "pointDifferential") - value(a, "pointDifferential") ||
+      value(b, "pointsFor") - value(a, "pointsFor") ||
+      a.team.displayName.localeCompare(b.team.displayName));
+    entries.forEach((e, i) => {
+      const rank = stat(e, "rank");
+      rank.value = i + 1;
+      rank.displayValue = String(i + 1);
+    });
+    return { entries, live };
+  }
+
+  let tableTimer;
   async function loadTable(after) {
+    const visit = run;
+    clearTimeout(tableTimer);
+    let wait = 30000;
     try {
-      const data = await espn("v2/sports/soccer/eng.1/standings");
+      const { entries: rows, live } = await liveStandings();
+      if (!live) wait = 300000;
       const stat = (e, name) => e.stats.find(s => s.name === name);
-      const rows = data.children[0].standings.entries.slice()
-        .sort((a, b) => stat(a, "rank").value - stat(b, "rank").value);
       const at = rows.findIndex(e => e.team.id === ARSENAL);
       if (at < 0) throw new Error();
       const table = el("table");
@@ -733,11 +797,15 @@ async function watchLive(event, visit) {
           stat(e, "pointDifferential").displayValue, stat(e, "points").displayValue], "td");
         if (e.team.id === ARSENAL) tr.className = "us";
       });
-     await after;
-$("table").replaceChildren(table);
+      await after;
+      // No slide-in animation on refreshes
+      if ($("table").querySelector("table")) table.style.animation = "none";
+      $("table").replaceChildren(table);
     } catch {
-      $("table").textContent = "Couldn’t load the table. Switch tabs and try again.";
+      if (!$("table").querySelector("table"))
+        $("table").textContent = "Couldn’t load the table. Switch tabs and try again.";
     }
+    if (visit === run) tableTimer = setTimeout(loadTable, wait);
   }
 
   function loadFootball() {
@@ -1278,8 +1346,8 @@ body:has(#standings[open]) main { overflow: hidden; }
     dialog.showModal();
     dialog.scrollTop = 0;
     try {
-      const data = await espn("v2/sports/soccer/eng.1/standings");
-      show(build(data.children[0].standings.entries), el("p", "Tap anywhere to close", "note"));
+            const { entries } = await liveStandings();
+      show(build(entries), el("p", "Tap anywhere to close", "note"));
     } catch {
       show(el("p", "Couldn’t load the table. Close this and try again.", "note"));
     }
