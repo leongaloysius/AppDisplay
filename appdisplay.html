@@ -622,6 +622,33 @@ window.addEventListener("hashchange", closePreview);
   // The finished game already on screen, with its goals
   let savedLastId = null;
 
+      const SEEN = "arsenalFixtures";
+const seen = () => {
+  try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; }
+};
+
+function remember({ id, date, league }) {
+  const others = seen().filter(e => e.id !== id);
+  try {
+    localStorage.setItem(SEEN, JSON.stringify([...others, { id, date, league }].slice(-4)));
+  } catch {}
+}
+
+// Use a remembered fixture if it finished but ESPN's results list hasn't caught up
+async function newest(listed) {
+  const after = listed ? new Date(listed.date).getTime() : 0;
+  const pending = seen()
+    .filter(e => new Date(e.date) > after && new Date(e.date) < Date.now())
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  for (const e of pending) {
+    try {
+      const game = (await summary(e)).header.competitions[0];
+      if (game.status.type.completed) return { ...e, competitions: [game] };
+    } catch {}
+  }
+  return listed;
+}
+      
   async function loadMatch(id, played, ready, after) {
     const visit = run;
     try {
@@ -629,7 +656,9 @@ window.addEventListener("hashchange", closePreview);
       const matches = events
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
-      const match = played ? matches.at(-1) : matches[0];
+      let match = played ? matches.at(-1) : matches[0];
+if (played) match = await newest(match);
+else if (match) remember(match);
       await after; // last result waits for next fixture
       // Still the same finished game: leave it exactly as it is
       if (played && match && match.id === savedLastId) return ready?.();
@@ -1133,6 +1162,12 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && location.hash === "#readings") loadReading();
   });
+      document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && location.hash === "#sports") {
+    run++;
+    loadFootball();
+  }
+});
   function show() {
    document.querySelector("main").scrollTop = 0;
     if (!screens[location.hash.slice(1)]) history.replaceState(null, "", "#brief");
