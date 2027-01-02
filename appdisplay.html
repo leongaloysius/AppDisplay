@@ -186,6 +186,17 @@ body:has(#preview[open]) main { overflow: hidden; }
   user-select: none;
   -webkit-user-drag: none;      /* stops the tab lifting as a draggable link */
 }
+      .live-head { display: grid; justify-items: center; gap: 2px; margin-bottom: 14px; }
+.live-head .matchday { margin: 4px auto 8px; letter-spacing: .08em; }
+.live-minute { color: #7ff0c0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums;
+  animation: minute-glow 1.8s ease-in-out infinite; }
+@keyframes minute-glow {
+  0%, 100% { opacity: .25; text-shadow: none; }
+  50% { opacity: 1; text-shadow: 0 0 8px #7ff0c0, 0 0 18px #7ff0c0; }
+}
+/* Stops the match details sliding in again on every refresh */
+#next > .live { animation: none; }
+@media (prefers-reduced-motion: reduce) { .live-minute { animation: none; } }
 </style>
 </head>
 <body>
@@ -643,42 +654,62 @@ window.addEventListener("hashchange", closePreview);
 
   // While a game is being played, refresh its score and goals every minute
   let liveTimer;
-  async function watchLive(event, visit) {
-    if (visit !== run || event.timeValid === false) return;
-    clearTimeout(liveTimer);
-    const kickoff = new Date(event.date).getTime();
-    const again = ms => { liveTimer = setTimeout(watchLive, ms, event, visit); };
-    if (Date.now() < kickoff) return again(Math.min(kickoff - Date.now(), 2147483647));
 
-    try {
-      const game = (await summary(event)).header.competitions[0];
-      const state = game.status.type.state; // "pre", "in" or "post"
-      if (visit !== run) return;
-
-      // Full time: reload so it moves up to Last result
-      if (game.status.type.completed) {
-        liveTimer = setTimeout(() => { if (visit === run) loadFootball(); }, 60000);
-        return;
-      }
-      if (state === "in") {
-        clearTimeout(lineupTimer);
-        const details = await loadIncidents(event);
-        if (visit !== run) return;
-        const goals = side => game.competitors.find(c => c.homeAway === side)?.score ?? "0";
-        const score = $("next").querySelector(".score");
-        if (score) score.textContent = `${goals("home")} – ${goals("away")}`;
-        // Keep the line-up dropdown open if you had opened it
-        const open = $("next").querySelector("details")?.open;
-        $("next").querySelectorAll(":scope > details, :scope > .live").forEach(n => n.remove());
-        details.classList.add("live");
-        const dropdown = details.querySelector("details");
-        if (dropdown && open) dropdown.open = true;
-        $("next").append(details);
-      }
-    } catch {}
-
-    if (visit === run && Date.now() < kickoff + 3 * 3600000) again(60000);
+      // Swaps "Match Day" for "LIVE" and shows the current minute
+function showLive(status) {
+  const box = $("next");
+  let head = box.querySelector(".live-head");
+  if (!status) return head?.remove();
+  if (!head) {
+    box.querySelector(":scope > .matchday")?.remove();
+    head = el("div", null, "live-head");
+    head.append(el("p", "LIVE", "matchday"), el("p", "", "live-minute"));
+    box.prepend(head);
   }
+  const halfTime = /HALFTIME/i.test(status.type.name || "");
+  head.querySelector(".live-minute").textContent =
+    halfTime ? "HT" : status.displayClock || status.type.shortDetail || "";
+}
+
+// While a game is being played, refresh the minute, score and goals
+async function watchLive(event, visit) {
+  if (visit !== run || event.timeValid === false) return;
+  clearTimeout(liveTimer);
+  const kickoff = new Date(event.date).getTime();
+  const again = ms => { liveTimer = setTimeout(watchLive, ms, event, visit); };
+  if (Date.now() < kickoff) return again(Math.min(kickoff - Date.now(), 2147483647));
+
+  try {
+    const game = (await summary(event)).header.competitions[0];
+    if (visit !== run) return;
+
+    // Full time: reload so it moves down to Last result
+    if (game.status.type.completed) {
+      showLive(null);
+      liveTimer = setTimeout(() => { if (visit === run) loadFootball(); }, 60000);
+      return;
+    }
+    if (game.status.type.state === "in") {
+      clearTimeout(lineupTimer);
+      showLive(game.status);
+      const goals = side => game.competitors.find(c => c.homeAway === side)?.score ?? "0";
+      const score = $("next").querySelector(".score");
+      if (score) score.textContent = `${goals("home")} – ${goals("away")}`;
+
+      const details = await loadIncidents(event);
+      if (visit !== run) return;
+      // Keep the line-up dropdown open if you had opened it
+      const open = $("next").querySelector("details")?.open;
+      $("next").querySelectorAll(":scope > details, :scope > .live").forEach(n => n.remove());
+      details.classList.add("live");
+      const dropdown = details.querySelector("details");
+      if (dropdown && open) dropdown.open = true;
+      $("next").append(details);
+    }
+  } catch {}
+
+  if (visit === run && Date.now() < kickoff + 3 * 3600000) again(15000);
+}
 
   async function loadTable(after) {
     try {
