@@ -206,10 +206,10 @@ body:has(#preview[open]) main { overflow: hidden; }
   <p id="status" role="status" hidden></p>
   <div id="prices" hidden></div>
   <div id="football" hidden>
-    <section class="card"><h2>Last result</h2><div id="last" class="note">Loading…</div></section>
-    <section class="card"><h2>Next fixture</h2><div id="next" class="note">Loading…</div></section>
-    <section class="card"><h2>Premier League table</h2><div id="table" class="note">Loading…</div></section>
-  </div>
+  <section class="card"><h2>Next fixture</h2><div id="next" class="note">Loading…</div></section>
+  <section class="card"><h2>Last result</h2><div id="last" class="note">Loading…</div></section>
+  <section class="card"><h2>Premier League table</h2><div id="table" class="note">Loading…</div></section>
+</div>
   <div id="readings" hidden>
     <section class="card"><p class="muted">Catholic Mass readings</p><h2 id="day"></h2></section>
     <section class="card" id="passage" aria-live="polite"></section>
@@ -619,7 +619,7 @@ window.addEventListener("hashchange", closePreview);
         .filter(e => Boolean(e.competitions[0].status?.type?.completed) === played)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
       const match = played ? matches.at(-1) : matches[0];
-      await after; // next fixture waits for last result
+      await after; // last result waits for next fixture
       // Still the same finished game: leave it exactly as it is
       if (played && match && match.id === savedLastId) return ready?.();
       if (played) savedLastId = null;
@@ -712,10 +712,10 @@ $("table").replaceChildren(table);
   function loadFootball() {
   $("football").hidden = false;
   let ready;
-  const lastShown = new Promise(done => ready = done);
-  loadMatch("last", true, ready);
-  loadMatch("next", false, null, lastShown);
-  loadTable(lastShown);
+  const nextShown = new Promise(done => ready = done);
+  loadMatch("next", false, ready);
+  loadMatch("last", true, null, nextShown);
+  loadTable(nextShown);
 }
   // Prices, from Coinbase's public market data. Gold uses PAX Gold, a token backed by physical gold.
   const API = "https://api.exchange.coinbase.com/products/";
