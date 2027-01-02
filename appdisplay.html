@@ -180,6 +180,12 @@
 @keyframes fade-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #preview, #preview::backdrop { animation: none !important; } }
 body:has(#preview[open]) main { overflow: hidden; }
+      #tabs a {
+  -webkit-touch-callout: none;  /* no long-press preview or menu on iPhone */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;      /* stops the tab lifting as a draggable link */
+}
 </style>
 </head>
 <body>
@@ -1070,6 +1076,10 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
       if (id === slide) root.classList.remove("sliding");
     });
   });
+      document.querySelectorAll("#tabs a").forEach(a => {
+  a.draggable = false;
+  a.addEventListener("contextmenu", e => e.preventDefault());
+});
   show();
 
   // Hide the loading screen once the page and font are ready, or after 4s on a slow connection
