@@ -1170,5 +1170,89 @@ BAR 1|Exiles confess their failings and are offered hope.|Admit what went wrong,
   sync();
 })();
 </script>
+      <!-- Full Premier League table pop-up. Paste just above </body>. -->
+<style>
+#standings { margin: auto; padding: 18px 12px; width: calc(100% - 24px); max-width: 400px; max-height: 80dvh; overflow-y: auto; border: 1px solid var(--edge); border-radius: 28px; background: #2b313c; color: #f7f8fa; box-shadow: var(--shine); }
+#standings::backdrop { background: rgb(0 0 0 / .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#standings[open] { animation: blur-in .15s ease-out; }
+#standings[open]::backdrop { animation: fade-in .25s ease-out; }
+#standings.closing { animation: blur-out .2s ease-in forwards; }
+#standings.closing::backdrop { animation: fade-out .2s ease-in forwards; }
+#standings h2 { font-size: 17px; text-align: center; margin-bottom: 8px; }
+#standings table { font-size: 12px; }
+#standings th, #standings td { padding: 6px 3px; white-space: nowrap; }
+#standings p { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { #standings, #standings::backdrop { animation: none !important; } }
+body:has(#standings[open]) main { overflow: hidden; }
+</style>
+<script>
+(() => {
+  const card = $("table").closest("section");
+  const dialog = el("dialog");
+  dialog.id = "standings";
+  dialog.setAttribute("aria-label", "Premier League standings");
+  document.body.append(dialog);
+
+  // Make the heading a real button so it also works with a keyboard
+  const button = el("button", "Premier League table ›");
+  button.type = "button";
+  button.style.cssText = "font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer";
+  card.querySelector("h2").replaceChildren(button);
+  card.style.cursor = "pointer";
+
+  let closeTimer;
+  const show = (...content) => dialog.replaceChildren(el("h2", "Premier League table"), ...content);
+
+  function build(entries) {
+    const stat = (e, name) => e.stats.find(s => s.name === name);
+    const columns = [["P", "gamesPlayed"], ["W", "wins"], ["D", "ties"], ["L", "losses"],
+      ["GD", "pointDifferential"], ["Pts", "points"]];
+    const table = el("table");
+    const row = (cells, tag) => {
+      const tr = el("tr");
+      tr.append(...cells.map(c => el(tag, c)));
+      table.append(tr);
+      return tr;
+    };
+    row(["#", "Team", ...columns.map(c => c[0])], "th");
+    entries.slice()
+      .sort((a, b) => stat(a, "rank").value - stat(b, "rank").value)
+      .forEach(e => {
+        const tr = row([stat(e, "rank").value, e.team.shortDisplayName,
+          ...columns.map(c => stat(e, c[1])?.displayValue ?? "–")], "td");
+        if (e.team.id === ARSENAL) tr.className = "us";
+      });
+    return table;
+  }
+
+  card.addEventListener("click", async () => {
+    clearTimeout(closeTimer);
+    dialog.classList.remove("closing");
+    show(el("p", "Loading…", "note"));
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    try {
+      const data = await espn("v2/sports/soccer/eng.1/standings");
+      show(build(data.children[0].standings.entries), el("p", "Tap anywhere to close", "note"));
+    } catch {
+      show(el("p", "Couldn’t load the table. Close this and try again.", "note"));
+    }
+  });
+
+  // Same blur-out as the headline pop-up
+  function close() {
+    if (!dialog.open || dialog.classList.contains("closing")) return;
+    dialog.classList.add("closing");
+    closeTimer = setTimeout(() => {
+      dialog.close();
+      dialog.classList.remove("closing");
+    }, 200);
+  }
+  dialog.addEventListener("click", close);
+  dialog.addEventListener("cancel", e => { e.preventDefault(); close(); });
+  window.addEventListener("hashchange", close);
+})();
+</script>
+
 </body>
 </html>
